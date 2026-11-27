@@ -1,6 +1,6 @@
 # rbm: RBM sponsorship and break system
 
-Go implementation of *RBM Design.md* (v4) and *RBM Requirements.md* (v13), in the folder above this one.
+Go implementation of the design in [`docs/DESIGN.md`](docs/DESIGN.md) (v4), which implements [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) (v16).
 
 ## Status: stages 1–3 built (rules, simulator, server, sync, management pages, studio player)
 
@@ -115,7 +115,7 @@ The weekly CNB and BMCC recordings have their validity dates removed so any week
 - **Builder random test (3,000 breaks):**
   - no hour goes over the working target because of a break;
   - nothing goes over 300 s;
-  - no owed spot is used twice;
+  - no spot is filled twice;
   - no break runs longer than chosen.
 - **Planner:**
   - no hour is planned over the target;

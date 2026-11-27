@@ -138,9 +138,9 @@ func TestEveryPageRenders(t *testing.T) {
 			t.Errorf("%s: status %d, want %q in page\n%.300s", path, code, want, body)
 		}
 	}
-	// A plan hour with owed spots.
+	// A plan hour with spots left.
 	h := clock.At(clock.D(2026, time.December, 3), 8*60).Unix()
-	if code, body := s.get("/plan/hour?t=" + strconv.FormatInt(h, 10)); code != 200 || !strings.Contains(body, "Owed spots") {
+	if code, body := s.get("/plan/hour?t=" + strconv.FormatInt(h, 10)); code != 200 || !strings.Contains(body, "Spots left") {
 		t.Errorf("plan hour: %d", code)
 	}
 }

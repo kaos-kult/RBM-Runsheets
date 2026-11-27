@@ -17,7 +17,7 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 <td>{{local .LastSeen}}</td><td>{{if .ClockOffsetMS}}{{.ClockOffsetMS}} ms{{else}}ok{{end}}</td><td>{{.AudioOutput}}</td><td class="small">{{.LastError}}</td></tr>
 {{else}}<tr><td colspan="6" class="muted">No studio players paired yet. Run <code>rbm pair</code> on the NUC.</td></tr>{{end}}</table>
 <h2>Deals this week</h2>
-<table><tr><th>Sponsor</th><th class="r">Need</th><th class="r">Played</th><th class="r">Made up</th><th class="r">Still owed</th><th class="r">Lost</th><th>Progress</th></tr>
+<table><tr><th>Sponsor</th><th class="r">Need</th><th class="r">Played</th><th class="r">Made up</th><th class="r">Left</th><th class="r">Lost</th><th>Progress</th></tr>
 {{range $d.Rows}}<tr><td><a href="/deals/{{.Deal.ID}}">{{.Deal.Sponsor}}</a></td><td class="r">{{.Need}}</td><td class="r">{{.Played}}</td>
 <td class="r">{{.MadeUp}}</td><td class="r">{{.Open}}</td><td class="r">{{if .Lost}}<b>{{.Lost}}</b>{{else}}0{{end}}</td>
 <td><div class="bar"><i style="width:{{pct .Played .Need}}"></i></div></td></tr>
@@ -198,9 +198,9 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 {{define "planhour"}}{{template "head" .}}{{$d := .Data}}
 <p class="small"><a href="/plan?week={{dateIn $d.Week}}">← Plan</a></p>
 <h1>{{day $d.Hour}}, {{label $d.Hour}}</h1>
-<h2>Owed spots</h2><table><tr><th>Sponsor</th><th>Programme</th><th>State</th><th>Owed since</th><th>Why missed</th></tr>
+<h2>Spots left</h2><table><tr><th>Sponsor</th><th>Programme</th><th>State</th><th>Waiting since</th><th>Why missed</th></tr>
 {{range $d.Rows}}<tr><td>{{.Sponsor}}</td><td>{{.Prog}}</td><td><span class="pill">{{.A.State}}</span>{{if eq .A.Origin "recovered"}} <span class="pill">make-up</span>{{end}}</td><td>{{local .A.OwedSince}}</td><td class="small">{{.A.Reason}}</td></tr>
-{{else}}<tr><td colspan="5" class="muted">Nothing owed in this hour.</td></tr>{{end}}</table>
+{{else}}<tr><td colspan="5" class="muted">Nothing left in this hour.</td></tr>{{end}}</table>
 <h2>What played</h2><table><tr><th>Time</th><th>Studio</th><th>Item</th><th class="r">Seconds</th></tr>
 {{range $d.Records}}{{if .Play}}<tr><td>{{hm .Play.Started}}</td><td>{{.Play.Studio}}</td><td>{{with $d.St.Recording .Play.Recording}}{{.Title}}{{else}}{{.Play.Recording}}{{end}}{{if not .Play.OnAir}} <span class="pill test">test</span>{{end}}</td><td class="r">{{secs .Play.PlayedMS}}</td></tr>{{end}}{{end}}</table>
 {{template "foot" .}}{{end}}
@@ -256,7 +256,7 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 <div class="tiles"><div class="tile">Played<b>{{$d.Played}} of {{$d.Need}}</b>{{pct $d.Played $d.Need}}</div>
 <div class="tile">Made up after a miss<b>{{$d.MadeUp}}</b></div><div class="tile">Lost<b>{{$d.Lost}}</b></div>
 <div class="tile">Capacity used<b>{{pct $d.Counted $d.Capacity}}</b><span class="small muted">at the working target</span></div></div>
-<h2>Per sponsor</h2><table><tr><th>Sponsor</th><th>Type</th><th class="r">Need</th><th class="r">Played</th><th class="r">Made up</th><th class="r">Missed</th><th class="r">Lost</th><th class="r">Still owed</th></tr>
+<h2>Per sponsor</h2><table><tr><th>Sponsor</th><th>Type</th><th class="r">Need</th><th class="r">Played</th><th class="r">Made up</th><th class="r">Missed</th><th class="r">Lost</th><th class="r">Left</th></tr>
 {{range $d.Rows}}<tr><td>{{.Deal.Sponsor}}</td><td>{{.Deal.Obligation}}</td><td class="r">{{.Need}}</td><td class="r">{{.Played}}</td><td class="r">{{.MadeUp}}</td><td class="r">{{.Missed}}</td><td class="r">{{if .Lost}}<b>{{.Lost}}</b>{{else}}0{{end}}</td><td class="r">{{.Open}}</td></tr>{{end}}</table>
 <h2>Why spots were missed</h2><table><tr><th>Reason</th><th class="r">Spots</th></tr>
 {{range $d.ReasonKeys}}<tr><td>{{.}}</td><td class="r">{{index $d.Reasons .}}</td></tr>{{else}}<tr><td colspan="2" class="muted">None.</td></tr>{{end}}</table>

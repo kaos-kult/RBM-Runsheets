@@ -1,6 +1,6 @@
 # RBM runbook
 
-For the maintainer. Set-up is in `deploy/windows/WINDOWS-SETUP.md`; how it works is in *RBM Design.md*.
+For the maintainer. Set-up is in `deploy/windows/WINDOWS-SETUP.md`; how it works is in `docs/DESIGN.md`.
 
 ## Where things are
 

@@ -378,7 +378,7 @@ function render() {
   $('vuNeedle').style.transform = 'rotate(' + (-62 + 124 * frac / 1.08) + 'deg)';
   const owed = $('owed');
   owed.className = 'line ' + (s.owedLate ? 'late' : '');
-  owed.textContent = !s.onAir ? '' : s.owedCount ? (s.owedLate ? 'Owed – take a break soon: ' : 'Still owed: ') + s.owedCount + ' sponsor' + (s.owedCount>1?'s':'') + ' (' + mmss(s.owedMs) + ')' : 'Nothing owed – you’re square for this hour.';
+  owed.textContent = !s.onAir ? '' : s.owedCount ? (s.owedCount + ' sponsor' + (s.owedCount>1?'s':'') + ' left this hour (' + mmss(s.owedMs) + ')' + (s.owedLate ? ' – take a break soon' : '')) : 'Nothing left this hour – you’re all square.';
   const ss = $('showstartLine');
   ss.style.display = s.showStartDue && !s.playing ? '' : 'none';
   if (s.showStartDue) { ss.replaceChildren(document.createTextNode((s.showStart.map(x=>x.title).join(' and ')) + ' not played yet'));

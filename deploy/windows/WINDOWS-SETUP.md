@@ -1,6 +1,6 @@
 # Setting up the NUC and studio PCs
 
-This covers stage 2 (the server on the NUC) and stage 3 (studio PCs, off air in test mode) of the rollout in *RBM Design.md* section 20.
+This covers stage 2 (the server on the NUC) and stage 3 (studio PCs, off air in test mode) of the rollout in `docs/DESIGN.md` section 20.
 
 > **These scripts haven't been run on Windows yet.** On a Mac (with PowerShell 7.7 and PSScriptAnalyzer) they have been checked as far as is possible:
 > - they parse;
@@ -93,7 +93,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 Keep the desk channel closed and the player in test mode. Check each item:
 
 - [ ] A break plays and stops by itself. The countdown matches what you hear.
-- [ ] STOP BREAK fades out without a click, and the stopped sponsors are still owed. There's no skip button.
+- [ ] STOP BREAK fades out without a click, and the stopped sponsors are still left to play. There's no skip button.
 - [ ] A safety button pressed mid-break plays straight after the current item.
 - [ ] The Automatic/Manual switch asks for confirmation, and the choice is remembered when the programme next airs.
 - [ ] "Report a problem" reaches your phone within about two minutes.

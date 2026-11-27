@@ -680,7 +680,7 @@ func (a *App) changeAdd(w http.ResponseWriter, r *http.Request, u User) {
 		return
 	}
 	a.S.Replan()
-	back(w, r, "/programmes", "Change recorded. Owed spots move to other hours.")
+	back(w, r, "/programmes", "Change recorded. Spots left in those hours move to other hours.")
 }
 
 func (a *App) changeDelete(w http.ResponseWriter, r *http.Request, u User) {
