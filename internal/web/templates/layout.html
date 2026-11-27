@@ -1,0 +1,29 @@
+{{define "head"}}<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Title}}{{.Title}} · {{end}}RBM sponsorship</title>
+<link rel="stylesheet" href="/static/style.css"></head><body>
+{{if .User}}<header class="top">
+<span class="brand">RBM sponsorship</span>
+<nav>
+{{range $p := navItems}}<a href="{{index $p 1}}" class="{{if eq $.Nav (index $p 2)}}on{{end}}">{{index $p 0}}</a>{{end}}
+{{if eq .User.Role "admin"}}<a href="/players" class="{{if eq .Nav "players"}}on{{end}}">Players</a><a href="/users" class="{{if eq .Nav "users"}}on{{end}}">Users</a>{{end}}
+</nav>
+<form method="post" action="/logout"><span class="muted small">{{.User.Name}}</span> <button class="small">Sign out</button></form>
+</header>{{end}}
+<main>{{end}}
+
+{{define "foot"}}</main></body></html>{{end}}
+
+{{define "msg"}}{{if .}}<p class="msg" role="status">{{.}}</p>{{end}}{{end}}
+
+{{define "login"}}{{template "head" .}}
+<div class="login">
+<h1>RBM sponsorship</h1>
+{{if .Data.Error}}<p class="badbox">That name and password didn't match.</p>{{end}}
+<form method="post" action="/login">
+<input type="hidden" name="next" value="{{.Data.Next}}">
+<label for="name">Name</label><input type="text" id="name" name="name" autocomplete="username" autofocus>
+<label for="pw">Password</label><input type="password" id="pw" name="password" autocomplete="current-password">
+<p><button class="primary">Sign in</button></p>
+</form></div>
+{{template "foot" .}}{{end}}

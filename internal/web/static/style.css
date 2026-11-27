@@ -1,0 +1,99 @@
+/* RBM management pages: "vintage valve radio", to match the studio screen.
+   Content sits on ivory paper inside a walnut cabinet so tables stay easy to read.
+   No web fonts: Georgia and Bahnschrift/Segoe UI ship with Windows. */
+:root { --ink:#2a1a0e; --muted:#6b5a45; --line:#e2d3ad; --paper:#fbf5e4; --soft:#f3e7c9;
+  --walnut:#4a2a17; --walnut2:#2e180b; --brass:#c9a227; --brass-hi:#f4dc8a; --brass-lo:#7a5c12;
+  --accent:#8a3d0a; --ok:#2f6b2a; --warn:#9a5a00; --bad:#a3271d;
+  --serif:Georgia,"Times New Roman",serif; --sans:"Bahnschrift","Segoe UI",-apple-system,Roboto,Arial,sans-serif; }
+* { box-sizing: border-box; }
+html { background:#1a0d05; }
+body { margin:0; min-height:100vh; font:15px/1.45 "Segoe UI",-apple-system,Roboto,Arial,sans-serif; color:var(--ink);
+  background:
+    repeating-linear-gradient(92deg, rgba(0,0,0,0) 0 7px, rgba(0,0,0,.10) 7px 9px, rgba(255,255,255,.03) 9px 14px),
+    repeating-radial-gradient(ellipse 900px 120px at 30% 40%, rgba(0,0,0,0) 0 18px, rgba(0,0,0,.12) 18px 22px),
+    linear-gradient(180deg, #6b3d21, var(--walnut) 30%, var(--walnut2)) fixed; padding:16px 18px 40px; }
+a { color:var(--accent); }
+
+/* the tuning dial across the top */
+header.top { position:relative; display:flex; align-items:center; gap:14px; flex-wrap:wrap; max-width:1320px; margin:0 auto 16px;
+  padding:12px 20px; border-radius:16px; overflow:hidden;
+  background:radial-gradient(120% 180% at 50% 130%, #ffe7a3, #f3b44a 45%, #8a4b12 95%);
+  box-shadow:inset 0 0 0 3px var(--brass), inset 0 0 0 6px #3a220e, inset 0 0 30px rgba(80,30,0,.6), 0 0 30px rgba(255,170,60,.3); }
+header.top::before { content:""; position:absolute; left:0; right:0; top:0; height:9px; pointer-events:none;
+  background:repeating-linear-gradient(90deg, rgba(60,25,0,.55) 0 2px, transparent 2px 22px); }
+header.top .brand { font:700 22px var(--serif); color:#2a1003; margin-right:6px; white-space:nowrap; }
+header.top .brand::before { content:""; display:inline-block; width:4px; height:26px; margin-right:12px; vertical-align:-5px;
+  background:linear-gradient(#e11, #800); border-radius:2px; box-shadow:0 0 6px rgba(255,0,0,.6); }
+header.top nav { display:flex; flex-wrap:wrap; gap:6px; }
+header.top nav a { text-decoration:none; padding:6px 12px; border-radius:20px; color:#2a1003; font:600 15px var(--sans);
+  border:1px solid rgba(60,25,0,.35); background:rgba(255,248,225,.35); }
+header.top nav a:hover { background:rgba(255,248,225,.7); }
+header.top nav a.on { background:linear-gradient(180deg, #fffdf4, #f3e7c9 55%, #cdbb92); border-color:var(--brass-lo);
+  box-shadow:0 2px 0 #7a6440; font-weight:700; }
+header.top form { margin-left:auto; color:#2a1003; }
+header.top .muted { color:#4a2a0a; }
+
+/* the ivory paper panel */
+main { max-width:1320px; margin:0 auto; padding:20px 28px 40px; border-radius:16px; background:var(--paper);
+  box-shadow:inset 0 0 0 3px var(--brass-lo), inset 0 0 0 6px #fffaf0, 0 10px 30px rgba(0,0,0,.6); }
+h1 { font:700 28px var(--serif); margin:4px 0 14px; color:#3b1c05; }
+h2 { font:700 19px var(--serif); margin:26px 0 8px; color:#3b1c05; padding-bottom:4px; border-bottom:2px solid var(--brass); }
+.muted { color:var(--muted); } .small { font-size:13px; }
+.msg { background:#e9f1dc; border:1px solid #a9c48a; border-left:6px solid var(--ok); padding:8px 12px; border-radius:8px; margin:0 0 14px; }
+.warnbox { background:#fff0cc; border:1px solid #e6c06a; border-left:6px solid #e8a33d; padding:8px 12px; border-radius:8px; margin:8px 0; }
+.badbox { background:#fbe3df; border:1px solid #e6a89f; border-left:6px solid var(--bad); padding:8px 12px; border-radius:8px; margin:8px 0; }
+
+/* tiles look like small brass-rimmed meters */
+.tiles { display:flex; gap:12px; flex-wrap:wrap; margin:6px 0 4px; }
+.tile { border-radius:12px; padding:10px 16px; min-width:170px; color:var(--muted);
+  background:radial-gradient(130% 120% at 50% 100%, #fff9e6, #f3e2b6 70%, #e6cf98); box-shadow:inset 0 0 0 2px var(--brass), 0 2px 6px rgba(80,40,0,.2); }
+.tile b { display:block; font:700 26px var(--serif); color:#2a1003; font-variant-numeric:tabular-nums; }
+
+table { border-collapse:separate; border-spacing:0; width:100%; margin:6px 0; border-radius:10px; overflow:hidden; box-shadow:0 0 0 1px var(--line); }
+th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { background:linear-gradient(180deg, #3a2210, #2b190c); color:var(--brass-hi); font:600 13px var(--sans); letter-spacing:.04em; }
+tbody tr:nth-child(even) td, table tr:nth-child(even) td { background:rgba(243,231,201,.45); }
+tr:hover td { background:#fff1c9; }
+td.r, th.r { text-align:right; } td.c, th.c { text-align:center; }
+td.r { font-variant-numeric:tabular-nums; }
+.pill { display:inline-block; padding:1px 9px; border-radius:10px; font-size:12px; font-weight:600; background:#ece2c8; border:1px solid #d6c497; }
+.pill.draft { background:#ffe9b0; border-color:#e6c06a; } .pill.active, .pill.approved, .pill.on_air { background:#dcebc9; border-color:#a9c48a; }
+.pill.paused, .pill.retired, .pill.ended { background:#eee7d6; color:var(--muted); } .pill.test { background:#f8d6d0; border-color:#e6a89f; }
+form.inline { display:inline; }
+
+/* Bakelite buttons */
+button, .btn { font:600 15px var(--sans); padding:7px 14px; border-radius:18px; border:1px solid var(--brass-lo); cursor:pointer; text-decoration:none; color:var(--ink);
+  display:inline-block; background:linear-gradient(180deg, #fffdf4, #f3e7c9 55%, #cdbb92); box-shadow:0 3px 0 #7a6440, 0 4px 8px rgba(0,0,0,.15); }
+button:hover, .btn:hover { filter:brightness(1.04); }
+button:active, .btn:active { transform:translateY(2px); box-shadow:0 1px 0 #7a6440; }
+button.primary, .btn.primary { color:#2a1003; border-color:#8a5a10; background:linear-gradient(180deg, #ffe6a8, #f2b544 55%, #b97a12); box-shadow:0 3px 0 #6b4508, 0 4px 8px rgba(0,0,0,.2); }
+button.small { padding:2px 10px; font-size:13px; box-shadow:0 2px 0 #7a6440; }
+label { display:block; margin:10px 0 3px; font-weight:600; font-size:14px; color:#3b1c05; }
+label.check { font-weight:normal; display:flex; gap:8px; align-items:center; }
+input[type=text], input[type=number], input[type=password], input[type=date], select, textarea { font:inherit; padding:7px 9px; border:1px solid #c9b88c; border-radius:8px;
+  width:100%; max-width:460px; background:#fffdf6; box-shadow:inset 0 1px 3px rgba(80,40,0,.15); }
+input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible { outline:3px solid #e8a33d; outline-offset:1px; }
+input[type=checkbox] { accent-color:#b97a12; width:18px; height:18px; }
+.help { color:var(--muted); font-size:13px; margin:2px 0 0; max-width:640px; }
+.grid2 { display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:0 28px; }
+.heat { box-shadow:none; border-radius:0; overflow:visible; }
+.heat td { text-align:center; font-size:12px; padding:4px 2px; border:1px solid var(--paper); min-width:56px; }
+.heat tr:hover td { filter:brightness(1.06); }
+.heat a { color:inherit; text-decoration:none; display:block; }
+.heat th { text-align:center; }
+.bar { height:10px; background:#2b190c; border-radius:5px; overflow:hidden; min-width:80px; box-shadow:inset 0 1px 3px #000; }
+.bar i { display:block; height:100%; background:linear-gradient(90deg, var(--brass-lo), var(--brass-hi)); }
+audio { height:30px; vertical-align:middle; }
+.login { max-width:400px; margin:60px auto; }
+body:has(.login) main { max-width:460px; margin-top:60px; }
+.login h1 { text-align:center; }
+.login h1::after { content:"89.1 FM"; display:block; font-size:16px; letter-spacing:.2em; color:var(--muted); margin-top:4px; }
+::placeholder { color:#a8977a; font-style:italic; opacity:1; }
+@media print {
+  html, body { background:#fff !important; padding:0; }
+  header.top, .noprint, form { display:none !important; }
+  main { padding:0; max-width:none; box-shadow:none; background:#fff; }
+  body { font-size:12px; }
+  th { background:#eee !important; color:#000 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  tr:nth-child(even) td { background:none !important; }
+}

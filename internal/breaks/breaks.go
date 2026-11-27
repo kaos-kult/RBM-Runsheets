@@ -1,0 +1,428 @@
+// Package breaks builds one break from what is owed this hour (design section 5).
+// It is a pure function: the player, the simulator and the tests all call it.
+package breaks
+
+import (
+	"sort"
+	"time"
+
+	"rbm/internal/clock"
+	"rbm/internal/model"
+)
+
+// Group is an item's place in the on-air order (design 5.1 step 4, R4g).
+type Group int
+
+const (
+	GShowStart Group = iota // content warning, Codes of Practice not yet played
+	GOpener                 // Acknowledgement / Welcome to Country
+	GOwnID                  // the show's own ID
+	GNotice                 // CNB, BMCC
+	GSponsor                // counted sponsorship, one unbroken run
+	GPromo                  // promos for other programmes
+)
+
+func (g Group) String() string {
+	return [...]string{"show start", "opener", "own ID", "notice", "sponsor", "promo"}[g]
+}
+
+// Item is one entry in a break.
+type Item struct {
+	Group     Group
+	Recording *model.Recording
+	Allotment string
+	Deal      string
+	Counted   bool
+	OffsetMS  int // expected start, from the start of the break
+}
+
+// Owed is an open allotment for the current slot.
+type Owed struct {
+	Allotment *model.Allotment
+	Deal      *model.Deal
+}
+
+// Due is an uncounted item due in this programme (design 5.1a).
+type Due struct {
+	Rule      *model.DueRule
+	Recording *model.Recording // nil if no valid recording exists
+}
+
+// Request is everything the builder needs. The caller is responsible for
+// removing allotments already filled by this studio or the other one.
+type Request struct {
+	St            *model.Station
+	Start         time.Time // when the break would start
+	LengthMS      int       // slider value; 0 = the default length
+	Mode          model.PromoMode
+	Day           clock.Date
+	Owed          []Owed
+	Uses          map[string]int     // plays per recording, for rotation
+	CountedMS     map[time.Time]int  // counted ms already aired per clock hour (both studios)
+	Due           []Due              // pending show-start items, openers and notices
+	FirstBreak    bool               // openers go in the programme's first break
+	OwnIDs        []*model.Recording // the show's own IDs, best first
+	OwnIDThisHour bool               // a break already included the own ID this hour
+	Promos        []*model.Recording // promos for other programmes, best first, already filtered
+}
+
+// Leftover is something owed or due that didn't go in, and why.
+type Leftover struct {
+	Allotment string
+	Deal      string
+	Title     string
+	Reason    string
+}
+
+const (
+	ReasonLength  = "beyond the length you chose"
+	ReasonLimit   = "over the hour's sponsorship limit"
+	ReasonNoAudio = "no valid recording"
+)
+
+// Result is a built break.
+type Result struct {
+	Items       []Item
+	LengthMS    int // the length actually used for the slider
+	TotalMS     int
+	CountedMS   int
+	HourCounted map[time.Time]int // counted ms per clock hour after this break
+	Left        []Leftover
+	MinMS       int
+	DefaultMS   int
+}
+
+// Build builds a break. It never lets counted sponsorship exceed the working
+// target in any clock hour, and independently never the 300 s legal limit.
+func Build(r Request) Result {
+	set := r.St.Settings
+	mandatory := 0
+	for _, d := range r.Due {
+		if d.Recording != nil && (d.Rule.Strength == model.ShowStart || (d.Rule.Strength == model.Opener && r.FirstBreak)) {
+			mandatory += d.Recording.DurationMS
+		}
+	}
+	minMS := max(set.SliderMinMS, mandatory)
+	def := selectItems(r, set.SliderMaxMS, false)
+	defMS := clamp(def.total, minMS, set.SliderMaxMS)
+
+	L := r.LengthMS
+	if L == 0 {
+		L = defMS
+	}
+	L = clamp(L, minMS, set.SliderMaxMS)
+	sel := selectItems(r, L, r.Mode == model.Automatic)
+	items := order(sel.items, r.St)
+
+	// Settle hour boundaries: drop the last counted item until every clock
+	// hour the break touches stays within the working target (design 5.1).
+	for {
+		hc, ok := hourTotals(r, items, set.TargetCapMS)
+		if ok {
+			res := Result{Items: items, LengthMS: L, HourCounted: hc, Left: sel.left, MinMS: minMS, DefaultMS: defMS}
+			for _, it := range items {
+				res.TotalMS += it.Recording.DurationMS
+				if it.Counted {
+					res.CountedMS += it.Recording.DurationMS
+				}
+			}
+			return hardGuard(r, res)
+		}
+		items, sel.left = dropLastCounted(items, sel.left, ReasonLimit)
+	}
+}
+
+type selection struct {
+	items []Item
+	left  []Leftover
+	total int
+}
+
+func selectItems(r Request, L int, promos bool) selection {
+	var s selection
+	hour := clock.HourStart(r.Start)
+	budget := r.St.Settings.TargetCapMS - r.CountedMS[hour]
+	counted := 0
+	add := func(it Item) {
+		it.Counted = it.Recording.Counts
+		s.items = append(s.items, it)
+		s.total += it.Recording.DurationMS
+		if it.Counted {
+			counted += it.Recording.DurationMS
+		}
+	}
+	// A due item whose recording counts (e.g. BMCC notices while their status
+	// is undecided) must fit the hour's limit like any sponsorship.
+	overLimit := func(rec *model.Recording) bool { return rec.Counts && counted+rec.DurationMS > budget }
+	// 1. Show-start items and (in the first break) openers: always in, limit permitting.
+	for _, d := range r.Due {
+		if d.Recording == nil {
+			s.left = append(s.left, Leftover{Title: d.Rule.Item, Reason: ReasonNoAudio})
+			continue
+		}
+		g := GShowStart
+		switch {
+		case d.Rule.Strength == model.ShowStart:
+		case d.Rule.Strength == model.Opener && r.FirstBreak:
+			g = GOpener
+		default:
+			continue
+		}
+		if overLimit(d.Recording) {
+			s.left = append(s.left, Leftover{Title: d.Recording.Title, Reason: ReasonLimit})
+			continue
+		}
+		add(Item{Group: g, Recording: d.Recording})
+	}
+	// 2. Owed sponsorship: obligation first, then most overdue.
+	owed := append([]Owed(nil), r.Owed...)
+	sort.SliceStable(owed, func(i, j int) bool {
+		a, b := owed[i], owed[j]
+		if a.Deal.Obligation.Rank() != b.Deal.Obligation.Rank() {
+			return a.Deal.Obligation.Rank() < b.Deal.Obligation.Rank()
+		}
+		if !a.Allotment.OwedSince.Equal(b.Allotment.OwedSince) {
+			return a.Allotment.OwedSince.Before(b.Allotment.OwedSince)
+		}
+		return a.Allotment.ID < b.Allotment.ID
+	})
+	uses := map[string]int{}
+	for k, v := range r.Uses {
+		uses[k] = v
+	}
+	for _, o := range owed {
+		rec := pickRecording(r.St, o.Deal, r.Day, uses)
+		lo := Leftover{Allotment: o.Allotment.ID, Deal: o.Deal.ID}
+		if rec == nil {
+			lo.Reason = ReasonNoAudio
+			s.left = append(s.left, lo)
+			continue
+		}
+		lo.Title = rec.Title
+		if overLimit(rec) {
+			lo.Reason = ReasonLimit
+			s.left = append(s.left, lo)
+			continue
+		}
+		if s.total+rec.DurationMS > L {
+			lo.Reason = ReasonLength
+			s.left = append(s.left, lo)
+			continue
+		}
+		uses[rec.ID]++
+		add(Item{Group: GSponsor, Recording: rec, Allotment: o.Allotment.ID, Deal: o.Deal.ID})
+	}
+	// 3. Notices, while they fit.
+	for _, d := range r.Due {
+		if d.Rule.Strength != model.Notice || d.Recording == nil {
+			continue
+		}
+		if overLimit(d.Recording) {
+			s.left = append(s.left, Leftover{Title: d.Recording.Title, Reason: ReasonLimit})
+			continue
+		}
+		if s.total+d.Recording.DurationMS > L {
+			s.left = append(s.left, Leftover{Title: d.Recording.Title, Reason: ReasonLength})
+			continue
+		}
+		add(Item{Group: GNotice, Recording: d.Recording})
+	}
+	// 4. Own ID (also in the default length, even when promos are off).
+	if r.Mode == model.Automatic && !r.OwnIDThisHour && len(r.OwnIDs) > 0 && s.total+r.OwnIDs[0].DurationMS <= L {
+		add(Item{Group: GOwnID, Recording: r.OwnIDs[0]})
+	}
+	if !promos {
+		return s
+	}
+	// 5. Promos for other programmes, to fill the chosen length.
+	used := map[string]bool{}
+	var chosen []int
+	for _, p := range r.Promos {
+		if used[p.ID] || s.total+p.DurationMS > L {
+			continue
+		}
+		used[p.ID] = true
+		chosen = append(chosen, len(s.items))
+		add(Item{Group: GPromo, Recording: p})
+	}
+	// Snap: swap the last promo for a longer unused one if that gets closer to L.
+	if n := len(chosen); n > 0 {
+		last := chosen[n-1]
+		gap := L - s.total
+		cur := s.items[last].Recording
+		var best *model.Recording
+		for _, p := range r.Promos {
+			if used[p.ID] || p.DurationMS <= cur.DurationMS || p.DurationMS > cur.DurationMS+gap {
+				continue
+			}
+			if best == nil || p.DurationMS > best.DurationMS {
+				best = p
+			}
+		}
+		if best != nil {
+			s.total += best.DurationMS - cur.DurationMS
+			s.items[last].Recording = best
+		}
+	}
+	return s
+}
+
+// pickRecording rotates a deal's versions by weight and use (R23), choosing
+// the right date variant for event promotions.
+func pickRecording(st *model.Station, d *model.Deal, day clock.Date, uses map[string]int) *model.Recording {
+	var best *model.Recording
+	var bestScore float64
+	for _, rec := range st.Group(d.ID) {
+		if !rec.Usable(day) || !VariantFits(rec, d, day) {
+			continue
+		}
+		sc := float64(uses[rec.ID]) / rec.Weight
+		if best == nil || sc < bestScore || (sc == bestScore && rec.ID < best.ID) {
+			best, bestScore = rec, sc
+		}
+	}
+	return best
+}
+
+// VariantFits reports whether a date-variant recording suits broadcast day d.
+func VariantFits(rec *model.Recording, d *model.Deal, day clock.Date) bool {
+	if rec.Variant == "" || len(d.EventDates) == 0 {
+		return true
+	}
+	next := -1
+	for _, e := range d.EventDates {
+		if n := day.DaysUntil(e); n >= 0 && (next < 0 || n < next) {
+			next = n
+		}
+	}
+	switch rec.Variant {
+	case "event_day":
+		return next == 0
+	case "day_before":
+		return next == 1
+	case "event_week":
+		return next >= 2
+	}
+	return true
+}
+
+// order arranges items in on-air order, keeping competitors apart.
+func order(items []Item, st *model.Station) []Item {
+	sort.SliceStable(items, func(i, j int) bool { return items[i].Group < items[j].Group })
+	// Separate sponsors from the same competitor group where possible.
+	var sp []Item
+	first := -1
+	for i, it := range items {
+		if it.Group == GSponsor {
+			if first < 0 {
+				first = i
+			}
+			sp = append(sp, it)
+		}
+	}
+	if len(sp) > 2 {
+		group := func(it Item) string {
+			if d := st.Deal(it.Deal); d != nil {
+				return d.CompetitorGroup
+			}
+			return ""
+		}
+		out := []Item{}
+		rest := sp
+		for len(rest) > 0 {
+			pick := 0
+			if len(out) > 0 {
+				prev := group(out[len(out)-1])
+				for i, it := range rest {
+					if g := group(it); g == "" || g != prev {
+						pick = i
+						break
+					}
+				}
+			}
+			out = append(out, rest[pick])
+			rest = append(append([]Item{}, rest[:pick]...), rest[pick+1:]...)
+		}
+		copy(items[first:first+len(out)], out)
+	}
+	off := 0
+	for i := range items {
+		items[i].OffsetMS = off
+		off += items[i].Recording.DurationMS
+	}
+	return items
+}
+
+// hourTotals adds the break's counted seconds to each clock hour by expected
+// air time, splitting items that cross the hour (design 5.1).
+func hourTotals(r Request, items []Item, capMS int) (map[time.Time]int, bool) {
+	out := map[time.Time]int{}
+	for h, v := range r.CountedMS {
+		out[h] = v
+	}
+	added := map[time.Time]bool{}
+	for _, it := range items {
+		if !it.Counted {
+			continue
+		}
+		p := model.Play{Counted: true, OnAir: true,
+			Started: r.Start.Add(time.Duration(it.OffsetMS) * time.Millisecond), PlayedMS: it.Recording.DurationMS}
+		for h, ms := range p.CountedByHour() {
+			out[h] += ms
+			added[h] = true
+		}
+	}
+	for h := range added {
+		if out[h] > capMS {
+			return out, false
+		}
+	}
+	return out, true
+}
+
+func dropLastCounted(items []Item, left []Leftover, reason string) ([]Item, []Leftover) {
+	for i := len(items) - 1; i >= 0; i-- {
+		if items[i].Counted {
+			it := items[i]
+			left = append(left, Leftover{Allotment: it.Allotment, Deal: it.Deal, Title: it.Recording.Title, Reason: reason})
+			items = append(items[:i:i], items[i+1:]...)
+			off := 0
+			for j := range items {
+				items[j].OffsetMS = off
+				off += items[j].Recording.DurationMS
+			}
+			return items, left
+		}
+	}
+	return items, left
+}
+
+// hardGuard is the independent check against the legal limit (R29). It does
+// not trust anything above: if somehow an hour would exceed 300 s, counted
+// items are removed until it doesn't.
+func hardGuard(r Request, res Result) Result {
+	for {
+		if hc, ok := hourTotals(r, res.Items, model.HardCapMS); ok {
+			res.HourCounted = hc
+			return res
+		}
+		res.Items, res.Left = dropLastCounted(res.Items, res.Left, ReasonLimit)
+		res.TotalMS, res.CountedMS = 0, 0
+		for _, it := range res.Items {
+			res.TotalMS += it.Recording.DurationMS
+			if it.Counted {
+				res.CountedMS += it.Recording.DurationMS
+			}
+		}
+	}
+}
+
+func clamp(v, lo, hi int) int {
+	if v < lo {
+		return lo
+	}
+	if hi >= lo && v > hi {
+		return hi
+	}
+	return v
+}

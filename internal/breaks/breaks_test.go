@@ -1,0 +1,256 @@
+package breaks
+
+import (
+	"fmt"
+	"math/rand"
+	"testing"
+	"time"
+
+	"rbm/internal/clock"
+	"rbm/internal/model"
+)
+
+func station(t testing.TB, deals []*model.Deal, recs []*model.Recording, rules []*model.DueRule) *model.Station {
+	st := &model.Station{
+		Programmes: []*model.Programme{{ID: "P1", Name: "Test Show", Weekday: "Monday", Start: "09:00", End: "11:00", Sponsorship: true}},
+		Deals:      deals, Recordings: recs, DueRules: rules,
+	}
+	if err := st.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+func deal(id string, ob model.Obligation, group string) *model.Deal {
+	return &model.Deal{ID: id, Sponsor: id, Obligation: ob, Quota: 10, Status: "active", Counts: true, CompetitorGroup: group}
+}
+
+func rec(id, group string, kind model.Kind, ms int) *model.Recording {
+	return &model.Recording{ID: id, Group: group, Kind: kind, Title: id, DurationMS: ms, Status: "approved", Counts: kind == model.KindSponsorship}
+}
+
+var day = clock.D(2026, time.November, 30) // a Monday
+
+func owed(st *model.Station, id, dealID string, since time.Time) Owed {
+	return Owed{Allotment: &model.Allotment{ID: id, Deal: dealID, OwedSince: since}, Deal: st.Deal(dealID)}
+}
+
+func TestContractedBeforeRecoveredFiller(t *testing.T) {
+	st := station(t,
+		[]*model.Deal{deal("C", model.Contracted, ""), deal("F", model.Filler, "")},
+		[]*model.Recording{rec("c1", "C", model.KindSponsorship, 60_000), rec("f1", "F", model.KindSponsorship, 60_000)}, nil)
+	start := clock.At(day, 9*60+10)
+	r := Build(Request{St: st, Start: start, Day: day, LengthMS: 60_000, Mode: model.Manual,
+		Owed: []Owed{
+			owed(st, "f-recovered", "F", start.Add(-30*time.Hour)), // much older, but Filler
+			owed(st, "c-now", "C", start),
+		}})
+	if len(r.Items) != 1 || r.Items[0].Allotment != "c-now" {
+		t.Fatalf("want only the Contracted spot, got %+v", r.Items)
+	}
+}
+
+func TestHourLimitAndCrossing(t *testing.T) {
+	st := station(t, []*model.Deal{deal("A", model.Target, ""), deal("B", model.Target, "")},
+		[]*model.Recording{rec("a", "A", model.KindSponsorship, 50_000), rec("b", "B", model.KindSponsorship, 50_000)}, nil)
+	// Break starts at 9:59:20; 9am already has 240 s counted, 10am has 250 s.
+	start := clock.At(day, 9*60+59).Add(20 * time.Second)
+	h9, h10 := clock.HourStart(start), clock.NextHour(clock.HourStart(start))
+	r := Build(Request{St: st, Start: start, Day: day, LengthMS: 300_000, Mode: model.Manual,
+		CountedMS: map[time.Time]int{h9: 240_000, h10: 250_000},
+		Owed:      []Owed{owed(st, "a1", "A", start), owed(st, "b1", "B", start)}})
+	// Spot a: 40 s in 9am (280 > 270), so it can't go in at all under the target.
+	for h, v := range r.HourCounted {
+		if v > st.Settings.TargetCapMS && v != map[time.Time]int{h9: 240_000, h10: 250_000}[h] {
+			t.Fatalf("hour %v over target: %d", h, v)
+		}
+	}
+	if r.CountedMS != 0 {
+		t.Fatalf("nothing counted should fit, got %d ms: %+v", r.CountedMS, r.Items)
+	}
+}
+
+func TestCrossingSplitsSeconds(t *testing.T) {
+	st := station(t, []*model.Deal{deal("A", model.Target, "")},
+		[]*model.Recording{rec("a", "A", model.KindSponsorship, 60_000)}, nil)
+	start := clock.At(day, 9*60+59).Add(30 * time.Second) // 30 s before 10am
+	h9, h10 := clock.HourStart(start), clock.NextHour(clock.HourStart(start))
+	r := Build(Request{St: st, Start: start, Day: day, LengthMS: 60_000, Mode: model.Manual,
+		CountedMS: map[time.Time]int{h9: 100_000, h10: 0},
+		Owed:      []Owed{owed(st, "a1", "A", start)}})
+	if r.HourCounted[h9] != 130_000 || r.HourCounted[h10] != 30_000 {
+		t.Fatalf("want 130 s / 30 s split, got %d / %d", r.HourCounted[h9], r.HourCounted[h10])
+	}
+}
+
+func TestShowStartAndOpenersAlwaysIn(t *testing.T) {
+	recs := []*model.Recording{
+		rec("cw", "", model.KindSafety, 20_000), rec("ack", "ACK", model.KindStationID, 12_000),
+		rec("cnb", "CNB", model.KindCommunity, 125_000), rec("a", "A", model.KindSponsorship, 40_000),
+	}
+	rules := []*model.DueRule{
+		{ID: "r1", Item: "cw", Strength: model.ShowStart}, {ID: "r2", Item: "ACK", Strength: model.Opener},
+		{ID: "r3", Item: "CNB", Strength: model.Notice, Hour: 1},
+	}
+	st := station(t, []*model.Deal{deal("A", model.Target, "")}, recs, rules)
+	start := clock.At(day, 9*60+5)
+	due := Pending(st, RulesFor(st, st.Programme("P1"), nil), 1, day, map[string]bool{})
+	r := Build(Request{St: st, Start: start, Day: day, LengthMS: 30_000, Mode: model.Manual, FirstBreak: true,
+		Due: due, Owed: []Owed{owed(st, "a1", "A", start)}})
+	if r.MinMS != 32_000 || r.LengthMS != 32_000 {
+		t.Fatalf("min length should rise to the openers (32 s), got min %d length %d", r.MinMS, r.LengthMS)
+	}
+	if len(r.Items) != 2 || r.Items[0].Recording.ID != "cw" || r.Items[1].Recording.ID != "ack" {
+		t.Fatalf("want content warning then acknowledgement, got %+v", r.Items)
+	}
+	var cnbLeft bool
+	for _, l := range r.Left {
+		cnbLeft = cnbLeft || (l.Title == "cnb" && l.Reason == ReasonLength)
+	}
+	if !cnbLeft {
+		t.Fatalf("CNB should be reported as not fitting: %+v", r.Left)
+	}
+	// Default length includes everything owed and due.
+	if r.DefaultMS != 20_000+12_000+125_000+40_000 {
+		t.Fatalf("default length %d", r.DefaultMS)
+	}
+}
+
+func TestOrderAndPromos(t *testing.T) {
+	recs := []*model.Recording{
+		rec("a", "A", model.KindSponsorship, 40_000), rec("b", "B", model.KindSponsorship, 40_000),
+		rec("c", "C", model.KindSponsorship, 40_000),
+		rec("cnb", "CNB", model.KindCommunity, 60_000), rec("own", "", model.KindProgrammeID, 10_000),
+		rec("p1", "", model.KindProgrammePromo, 30_000), rec("p2", "", model.KindProgrammePromo, 25_000),
+		rec("p3", "", model.KindProgrammePromo, 45_000),
+	}
+	st := station(t, []*model.Deal{deal("A", model.Target, "hw"), deal("B", model.Target, "hw"), deal("C", model.Target, "")},
+		recs, []*model.DueRule{{ID: "n", Item: "CNB", Strength: model.Notice}})
+	start := clock.At(day, 9*60+20)
+	due := Pending(st, RulesFor(st, st.Programme("P1"), nil), 1, day, map[string]bool{})
+	req := Request{St: st, Start: start, Day: day, LengthMS: 240_000, Mode: model.Automatic, Due: due,
+		OwnIDs: []*model.Recording{st.Recording("own")},
+		Promos: []*model.Recording{st.Recording("p1"), st.Recording("p2"), st.Recording("p3")},
+		Owed:   []Owed{owed(st, "a1", "A", start), owed(st, "b1", "B", start), owed(st, "c1", "C", start)}}
+	r := Build(req)
+	var groups []Group
+	var spDeals []string
+	for _, it := range r.Items {
+		groups = append(groups, it.Group)
+		if it.Group == GSponsor {
+			spDeals = append(spDeals, it.Deal)
+		}
+	}
+	for i := 1; i < len(groups); i++ {
+		if groups[i] < groups[i-1] {
+			t.Fatalf("items out of on-air order: %v", groups)
+		}
+	}
+	if len(spDeals) != 3 || spDeals[1] != "C" {
+		t.Fatalf("competitors A and B should be separated by C, got %v", spDeals)
+	}
+	if r.TotalMS > 240_000 {
+		t.Fatalf("break %d ms longer than chosen 240 s", r.TotalMS)
+	}
+	// 10 + 60 + 120 = 190 s before promos; 50 s left: p1 (30) fits, p2 (25) doesn't,
+	// then the snap swaps p1 for p3 (45 s), closest to the chosen length.
+	if r.TotalMS != 235_000 {
+		t.Fatalf("want 235 s after snapping, got %d: %+v", r.TotalMS, r.Items)
+	}
+	req.Mode = model.Manual
+	r = Build(req)
+	for _, it := range r.Items {
+		if it.Group == GPromo || it.Group == GOwnID {
+			t.Fatalf("manual mode must not add IDs or promos: %+v", it)
+		}
+	}
+}
+
+// TestRandomInvariants checks, over many random breaks, that no clock hour
+// ever goes over the working target because of a break, that the 300 s legal
+// limit is never exceeded, that no allotment is used twice, and that the break
+// never runs past the chosen length except for mandatory items.
+func TestRandomInvariants(t *testing.T) {
+	rng := rand.New(rand.NewSource(1))
+	withCounted, dropped, crossing := 0, 0, 0
+	for n := 0; n < 3000; n++ {
+		var deals []*model.Deal
+		var recs []*model.Recording
+		for i := 0; i < 1+rng.Intn(12); i++ {
+			id := fmt.Sprintf("D%d", i)
+			ob := []model.Obligation{model.Contracted, model.Target, model.Filler}[rng.Intn(3)]
+			d := deal(id, ob, []string{"", "", "x", "y"}[rng.Intn(4)])
+			d.Counts = rng.Intn(10) > 0
+			deals = append(deals, d)
+			for v := 0; v < 1+rng.Intn(2); v++ {
+				recs = append(recs, rec(fmt.Sprintf("%s-%d", id, v), id, model.KindSponsorship, 15_000+rng.Intn(50_000)))
+			}
+		}
+		for i := 0; i < rng.Intn(6); i++ {
+			recs = append(recs, rec(fmt.Sprintf("promo%d", i), "", model.KindProgrammePromo, 10_000+rng.Intn(50_000)))
+		}
+		st := station(t, deals, recs, nil)
+		st.Settings.TargetCapMS = 200_000 + rng.Intn(100_001)
+		secs := rng.Intn(3600)
+		if rng.Intn(2) == 0 {
+			secs = 3600 - 1 - rng.Intn(240) // half the breaks start in the hour's last 4 minutes
+		}
+		start := clock.At(day, 9*60).Add(time.Duration(secs) * time.Second)
+		h := clock.HourStart(start)
+		counted := map[time.Time]int{h: rng.Intn(320_000), clock.NextHour(h): rng.Intn(320_000)}
+		var ow []Owed
+		for i := 0; i < rng.Intn(15); i++ {
+			d := deals[rng.Intn(len(deals))]
+			ow = append(ow, owed(st, fmt.Sprintf("a%d", i), d.ID, start.Add(-time.Duration(rng.Intn(100))*time.Hour)))
+		}
+		var promos []*model.Recording
+		for _, r := range recs {
+			if r.Kind == model.KindProgrammePromo {
+				promos = append(promos, r)
+			}
+		}
+		req := Request{St: st, Start: start, Day: day, LengthMS: rng.Intn(700_000), Owed: ow, CountedMS: counted,
+			Mode: []model.PromoMode{model.Automatic, model.Manual}[rng.Intn(2)], Promos: promos}
+		r := Build(req)
+		added := map[time.Time]bool{}
+		used := map[string]bool{}
+		for _, it := range r.Items {
+			if it.Allotment != "" {
+				if used[it.Allotment] {
+					t.Fatalf("case %d: allotment %s used twice", n, it.Allotment)
+				}
+				used[it.Allotment] = true
+			}
+			if it.Counted {
+				p := model.Play{Counted: true, OnAir: true, Started: start.Add(time.Duration(it.OffsetMS) * time.Millisecond), PlayedMS: it.Recording.DurationMS}
+				for hh := range p.CountedByHour() {
+					added[hh] = true
+				}
+			}
+		}
+		for hh := range added {
+			if r.HourCounted[hh] > st.Settings.TargetCapMS || r.HourCounted[hh] > model.HardCapMS {
+				t.Fatalf("case %d: hour %v counted %d over target %d", n, hh, r.HourCounted[hh], st.Settings.TargetCapMS)
+			}
+		}
+		if r.TotalMS > r.LengthMS {
+			t.Fatalf("case %d: break %d ms longer than chosen %d ms", n, r.TotalMS, r.LengthMS)
+		}
+		if r.CountedMS > 0 {
+			withCounted++
+		}
+		if len(added) > 1 {
+			crossing++
+		}
+		for _, l := range r.Left {
+			if l.Reason == ReasonLimit {
+				dropped++
+				break
+			}
+		}
+	}
+	t.Logf("breaks with sponsorship %d, crossing the hour %d, limited by the cap %d", withCounted, crossing, dropped)
+	if withCounted < 1000 || crossing < 50 || dropped < 500 {
+		t.Fatalf("random cases don't exercise the rules enough")
+	}
+}

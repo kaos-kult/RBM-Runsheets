@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>RBM studio – cassette deck (preview)</title>
+<style>
+/* DESIGN PREVIEW ONLY – sample data, not wired to the player.
+   Fixed 1280×1024 frame, scaled to fit the window. */
+:root { --alu:#c9ccd1; --alu-hi:#eef0f3; --alu-lo:#8d9198; --black:#121316; --vfd:#5ff7d2; --vfd-dim:rgba(95,247,210,.16);
+  --orange:#ff7a1a; --red:#e8322a; --led:#ff3b2f; --amber:#ffb000;
+  --sans:"Bahnschrift","Segoe UI",system-ui,-apple-system,sans-serif;
+  --hand:"Segoe Print","Bradley Hand","Marker Felt","Comic Sans MS",cursive;
+  --mono:"Consolas","DejaVu Sans Mono","Menlo",monospace; }
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; background:#0b0c0e; overflow:hidden; font-family:var(--sans); }
+#stage { width:1280px; height:1024px; position:absolute; left:50%; top:50%; transform-origin:center; }
+.demo { position:fixed; top:8px; right:8px; z-index:99; font:14px var(--sans); }
+.demo button { font:inherit; padding:6px 10px; border-radius:6px; border:1px solid #888; background:#222; color:#eee; cursor:pointer; }
+
+.deck { position:absolute; inset:0; border-radius:16px; padding:20px 24px;
+  background:repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 1px, rgba(0,0,0,.04) 1px 3px), linear-gradient(180deg, var(--alu-hi), var(--alu) 40%, var(--alu-lo));
+  box-shadow:inset 0 0 0 2px #fff8, inset 0 -6px 0 #6d7178, 0 20px 50px rgba(0,0,0,.8);
+  display:grid; grid-template-rows:78px 1fr 124px; gap:16px; }
+.engr { font:700 14px var(--sans); letter-spacing:.22em; text-transform:uppercase; color:#3c3f45; text-shadow:0 1px 0 rgba(255,255,255,.7); }
+
+/* top bar */
+.top { display:flex; align-items:center; gap:18px; }
+.brand { font:800 30px var(--sans); letter-spacing:.04em; color:#1d1f23; text-shadow:0 1px 0 #fff; }
+.brand small { font:600 14px var(--sans); letter-spacing:.3em; color:#555; display:block; }
+.modesw { margin-left:auto; display:flex; align-items:center; gap:12px; padding:8px 14px; border-radius:10px; background:#1a1b1f; box-shadow:inset 0 2px 6px #000; }
+.modesw .led { width:14px; height:14px; border-radius:50%; background:var(--vfd); box-shadow:0 0 10px var(--vfd); }
+.modesw span { font:600 17px var(--sans); color:#d6fff3; max-width:330px; line-height:1.2; }
+.toggle { display:flex; border-radius:8px; overflow:hidden; border:1px solid #000; }
+.toggle button { font:700 17px var(--sans); padding:10px 14px; border:none; cursor:pointer; background:#2a2c31; color:#9aa0a8; letter-spacing:.06em; }
+.toggle button.on { background:linear-gradient(180deg, #fafbfc, #c5c9ce); color:#111; }
+.problem { font:700 17px var(--sans); padding:12px 16px; border-radius:10px; cursor:pointer; color:#1d1f23; border:1px solid #6d7178;
+  background:linear-gradient(180deg, #f8f9fa, #c3c7cc); box-shadow:0 3px 0 #6d7178; }
+
+/* middle */
+.middle { display:grid; grid-template-columns:760px 1fr; gap:18px; min-height:0; }
+.left { display:grid; grid-template-rows:250px auto 1fr; gap:14px; min-height:0; }
+.window { position:relative; border-radius:14px; background:#16171b; box-shadow:inset 0 0 0 3px #2b2d32, inset 0 6px 18px #000; padding:16px; overflow:hidden; }
+.window::after { content:""; position:absolute; inset:0; background:linear-gradient(160deg, rgba(255,255,255,.12), transparent 30%); pointer-events:none; }
+.tape { position:relative; height:100%; border-radius:10px; background:linear-gradient(180deg, #2a2b30, #1d1e22); box-shadow:inset 0 0 0 2px #3a3c42; }
+.label { position:absolute; left:20px; right:20px; top:14px; height:108px; border-radius:6px; padding:8px 16px;
+  background:linear-gradient(180deg, #fbf6e8 0 26%, #e8553a 26% 30%, #fbf6e8 30% 62%, #3a7bd5 62% 66%, #fbf6e8 66%); color:#1a2a6c; }
+.label .side { position:absolute; left:12px; top:6px; font:800 22px var(--sans); color:#e8553a; }
+.label .title { font:700 34px var(--hand); margin-left:30px; line-height:1.1; transform:rotate(-1.5deg); }
+.label .sub { font:600 18px var(--hand); margin:14px 0 0 32px; color:#333; }
+.reels { position:absolute; left:120px; right:120px; bottom:18px; height:92px; border-radius:46px; background:#0d0d10; box-shadow:inset 0 2px 8px #000;
+  display:flex; justify-content:space-between; align-items:center; padding:0 18px; }
+.reel { width:72px; height:72px; border-radius:50%; background:radial-gradient(circle, #f3f3f3 0 18%, #444 19% 22%, #2b1a10 23% 100%); position:relative;
+  box-shadow:0 0 0 3px #555; }
+.reel.big { background:radial-gradient(circle, #f3f3f3 0 18%, #444 19% 22%, #3b2416 23% 100%); }
+.reel::before { content:""; position:absolute; inset:24px; border-radius:50%;
+  background:conic-gradient(#fff 0 20deg, transparent 20deg 120deg, #fff 120deg 140deg, transparent 140deg 240deg, #fff 240deg 260deg, transparent 260deg); }
+.tapemid { flex:1; height:30px; margin:0 14px; border-radius:6px; background:linear-gradient(180deg, #4a2f1d, #2b1a10); }
+.counter { position:absolute; right:22px; top:132px; font:700 18px var(--mono); color:#ffcf8a; background:#000; padding:3px 8px; border-radius:4px; letter-spacing:.15em; }
+.vfd { background:#05100d; border-radius:12px; padding:14px 18px; box-shadow:inset 0 0 0 2px #1c2b27, inset 0 4px 14px #000; color:var(--vfd); font-family:var(--mono);
+  text-shadow:0 0 8px rgba(95,247,210,.7); }
+.vfd .row { display:flex; justify-content:space-between; align-items:baseline; font-size:22px; }
+.vfd .row b { font-size:34px; }
+.meter { display:grid; grid-template-columns:repeat(30, 1fr); gap:3px; margin:10px 0 6px; height:24px; }
+.meter i { border-radius:2px; background:var(--vfd-dim); }
+.meter i.on { background:var(--vfd); box-shadow:0 0 6px var(--vfd); }
+.meter i.on.hot { background:var(--amber); box-shadow:0 0 6px var(--amber); }
+.vfd .owed { color:#ffd27a; text-shadow:0 0 8px rgba(255,180,60,.6); font-size:20px; }
+.breakbox { border-radius:14px; padding:14px 18px; background:linear-gradient(180deg, #dfe2e6, #b8bcc2); box-shadow:inset 0 0 0 1px #fff9, 0 2px 0 #7d8188;
+  display:grid; grid-template-rows:auto auto auto 1fr; gap:10px; }
+.lenrow { display:flex; justify-content:space-between; align-items:baseline; }
+.lenrow .len { font:700 50px var(--mono); color:#111; }
+.fader { position:relative; height:44px; border-radius:6px; background:#1b1c20; box-shadow:inset 0 2px 6px #000; }
+.fader::before { content:""; position:absolute; left:12px; right:12px; top:20px; height:4px; background:#000;
+  box-shadow:0 -12px 0 -1px transparent; }
+.fader .ticks { position:absolute; left:12px; right:12px; top:4px; height:10px; background:repeating-linear-gradient(90deg, #888 0 1px, transparent 1px 10%); }
+.fader .cap { position:absolute; left:calc(58% - 22px); top:-6px; width:44px; height:56px; border-radius:5px;
+  background:repeating-linear-gradient(0deg, #ddd 0 3px, #aaa 3px 5px); box-shadow:0 4px 8px rgba(0,0,0,.6), inset 0 0 0 1px #fff; }
+.fader .cap::after { content:""; position:absolute; left:4px; right:4px; top:26px; height:4px; background:var(--orange); }
+.chips { display:flex; flex-wrap:wrap; gap:6px; font-size:17px; }
+.chip { padding:4px 10px; border-radius:4px; background:#f8f9fa; border:1px solid #8d9198; color:#222; }
+.chip i { font-style:normal; font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:#666; margin-left:6px; }
+.transport { display:flex; gap:10px; align-self:end; }
+.key { height:104px; border:none; border-radius:6px 6px 12px 12px; cursor:pointer; font:800 30px var(--sans); letter-spacing:.06em; color:#111;
+  background:linear-gradient(180deg, #fdfdfd, #d2d5d9 70%, #a6aab0); box-shadow:0 8px 0 #5d6168, 0 12px 16px rgba(0,0,0,.45); }
+.key small { display:block; font:600 17px var(--sans); color:#444; letter-spacing:.02em; }
+.key.play { flex:1; } .key.play .sym { color:#1aa34a; margin-right:10px; }
+.right { display:grid; grid-template-rows:auto auto 1fr; gap:14px; min-height:0; }
+.group { border-radius:12px; padding:12px 14px; background:linear-gradient(180deg, #dfe2e6, #b8bcc2); box-shadow:inset 0 0 0 1px #fff9, 0 2px 0 #7d8188; }
+.group .engr { margin-bottom:8px; }
+.pads { display:flex; flex-wrap:wrap; gap:9px; }
+.pads button { position:relative; font:600 18px var(--sans); padding:10px 14px 10px 30px; min-height:56px; border-radius:6px; cursor:pointer; color:#111; text-align:left;
+  border:1px solid #6d7178; background:linear-gradient(180deg, #ffffff, #d6d9dd); box-shadow:0 4px 0 #6d7178; }
+.pads button::before { content:""; position:absolute; left:11px; top:50%; margin-top:-5px; width:10px; height:10px; border-radius:50%; background:#3a3d42; box-shadow:inset 0 1px 2px #000; }
+.pads button small { display:block; font:500 14px var(--mono); color:#555; }
+.pads.promos button::before { background:var(--amber); box-shadow:0 0 6px var(--amber); }
+
+/* bottom */
+.bottom { display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:14px; background:#1a1b1f; box-shadow:inset 0 2px 8px #000; }
+.bottom .lbl { width:140px; font:800 22px var(--sans); color:var(--orange); letter-spacing:.1em; text-transform:uppercase; }
+.bottom button { flex:1; height:84px; border-radius:8px; cursor:pointer; font:700 20px var(--sans); line-height:1.15; color:#1a0d00;
+  border:1px solid #000; background:linear-gradient(180deg, #ffb46b, var(--orange) 60%, #c4530a); box-shadow:0 5px 0 #6b2c03; }
+.bottom button.fire { color:#fff; background:linear-gradient(180deg, #ff6a5f, var(--red) 60%, #9a1b14); box-shadow:0 5px 0 #5a0d08; }
+
+/* on air */
+.onair { display:none; grid-column:1 / -1; grid-template-columns:1fr 1fr; gap:22px; min-height:0; }
+body.air .onair { display:grid; } body.air .left, body.air .right { display:none; }
+.bigvfd { grid-column:1 / -1; position:relative; background:#05100d; border-radius:16px; box-shadow:inset 0 0 0 3px #1c2b27, inset 0 6px 20px #000;
+  display:flex; align-items:center; justify-content:center; gap:40px; padding:20px; height:370px; }
+.bigvfd .count { font:700 250px/1 var(--mono); color:var(--vfd); text-shadow:0 0 22px rgba(95,247,210,.8); font-variant-numeric:tabular-nums; }
+.bigvfd .cap { position:absolute; bottom:16px; left:0; right:0; text-align:center; font:700 22px var(--mono); color:var(--vfd); opacity:.8; letter-spacing:.3em; }
+.onairled { position:absolute; top:18px; left:24px; display:flex; align-items:center; gap:12px; font:800 28px var(--sans); color:#ffd9d6; letter-spacing:.2em; }
+.onairled i { width:26px; height:26px; border-radius:50%; background:var(--led); box-shadow:0 0 18px var(--led), 0 0 40px var(--led); }
+.airtape { position:relative; border-radius:14px; background:#16171b; box-shadow:inset 0 0 0 3px #2b2d32; padding:18px; color:#e8eaee; font-size:22px; }
+.airtape .engr { color:#9aa0a8; text-shadow:none; }
+.airtape b { display:block; font:700 34px var(--hand); color:#fbf6e8; margin:8px 0; }
+.airtape .reels { position:relative; left:auto; right:auto; bottom:auto; margin-top:18px; }
+.stopkey { width:100%; height:150px; border:none; border-radius:8px 8px 16px 16px; cursor:pointer; font:800 44px var(--sans); letter-spacing:.08em; color:#fff;
+  background:linear-gradient(180deg, #ff6a5f, var(--red) 60%, #9a1b14); box-shadow:0 9px 0 #5a0d08, 0 14px 20px rgba(0,0,0,.5); }
+.stopkey .sym { margin-right:14px; }
+.back { margin-top:16px; font:700 26px var(--hand); color:#1d1f23; text-align:center; }
+@media (prefers-reduced-motion: no-preference) {
+  body.air .reel { animation:spin 1.6s linear infinite; }
+  .onairled i { animation:blink 1s steps(1) infinite; }
+}
+@keyframes spin { to { transform:rotate(-360deg); } }
+@keyframes blink { 50% { opacity:.35; } }
+</style></head>
+<body>
+<div class="demo"><button onclick="document.body.classList.toggle('air')">Switch: main screen / on air</button></div>
+<div id="stage"><div class="deck">
+  <div class="top">
+    <div class="brand">RBM 89.1<small>Studio A · stereo cassette deck</small></div>
+    <div class="modesw"><i class="led"></i><span>Automatic: your IDs and promos go in breaks</span>
+      <div class="toggle"><button class="on">AUTO</button><button>MANUAL</button></div></div>
+    <button class="problem">Report a problem</button>
+  </div>
+
+  <div class="middle">
+    <div class="left">
+      <div class="window"><div class="tape">
+        <div class="label"><span class="side">A</span><div class="title">Rights, Rorts &amp; Rants</div><div class="sub">4pm–5pm · Fran &amp; Debra</div></div>
+        <div class="counter">16:42</div>
+        <div class="reels"><div class="reel"></div><div class="tapemid"></div><div class="reel big"></div></div>
+      </div></div>
+      <div class="vfd">
+        <div class="row"><span>SPONSORSHIP THIS HOUR</span><b>2:41 / 4:30</b></div>
+        <div class="meter" id="meter"></div>
+        <div class="row owed"><span>Still owed: 3 sponsors (1:52)</span><span>Still to play: Noticeboard</span></div>
+      </div>
+      <div class="breakbox">
+        <div class="engr">Your next break</div>
+        <div class="lenrow"><span style="font-size:22px">Break length</span><span class="len">3:10</span></div>
+        <div class="fader"><div class="ticks"></div><div class="cap"></div></div>
+        <div class="chips"><span class="chip">RRR ID<i>your ID</i></span><span class="chip">Noticeboard<i>notice</i></span><span class="chip">Sponsor C01<i>sponsor</i></span>
+          <span class="chip">Sponsor C02<i>sponsor</i></span><span class="chip">Sponsor C08<i>sponsor</i></span><span class="chip">Biig BoyZ<i>promo</i></span></div>
+        <div class="transport"><button class="key play"><span class="sym">▶</span>START BREAK<small>3:10 · roll tape</small></button></div>
+      </div>
+    </div>
+    <div class="right">
+      <div class="group"><div class="engr">Your IDs</div><div class="pads"><button>Rights Rorts &amp; Rants<small>0:06</small></button><button>Fran &amp; Debra<small>0:08</small></button><button>New RRR Team<small>0:12</small></button></div></div>
+      <div class="group"><div class="engr">Station</div><div class="pads"><button>You're listening<small>0:06</small></button><button>Heart &amp; Soul<small>0:04</small></button><button>Join RBM<small>1:31</small></button></div></div>
+      <div class="group"><div class="engr">Promos</div><div class="pads promos"><button>Biig BoyZ<small>tonight 8pm</small></button><button>Strangers in the Night<small>10pm</small></button><button>The Beatles Hour<small>Sat 7am</small></button><button>Drum N Bass<small>Sat 6:30pm</small></button></div></div>
+    </div>
+    <div class="onair">
+      <div class="bigvfd"><div class="onairled"><i></i>ON AIR</div><div class="count">2:14</div><div class="cap">LEFT IN THIS BREAK</div></div>
+      <div class="airtape"><span class="engr">Now rolling</span><b>Sponsor C01</b>0:31 left · next: Sponsor C08, then 2 more
+        <div class="reels"><div class="reel"></div><div class="tapemid"></div><div class="reel big"></div></div></div>
+      <div><button class="stopkey"><span class="sym">■</span>STOP BREAK</button><div class="back">… then it's back to you!</div></div>
+    </div>
+  </div>
+
+  <div class="bottom"><span class="lbl" id="playLabel">Play now</span>
+    <button>Content warning F</button><button>Content warning (language)</button><button>Song language warning</button>
+    <button class="fire">Fire ban F</button><button class="fire">Fire ban M</button></div>
+</div></div>
+<script>
+function fit() { const s = Math.min(innerWidth / 1280, innerHeight / 1024);
+  document.getElementById('stage').style.transform = 'translate(-50%,-50%) scale(' + s + ')'; }
+addEventListener('resize', fit); fit();
+const m = document.getElementById('meter');
+for (let i = 0; i < 30; i++) { const e = document.createElement('i'); if (i < 18) e.className = 'on' + (i >= 15 ? ' hot' : ''); m.appendChild(e); }
+new MutationObserver(() => { document.getElementById('playLabel').textContent = document.body.classList.contains('air') ? 'Play next' : 'Play now'; })
+  .observe(document.body, {attributes:true, attributeFilter:['class']});
+</script></body></html>

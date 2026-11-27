@@ -1,0 +1,284 @@
+package web
+
+import (
+	"bytes"
+	"encoding/binary"
+	"io"
+	"log"
+	"math"
+	"mime/multipart"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"rbm/internal/clock"
+	"rbm/internal/model"
+	"rbm/internal/server"
+	"rbm/internal/store"
+)
+
+type site struct {
+	t   *testing.T
+	srv *server.Server
+	ts  *httptest.Server
+	c   *http.Client
+}
+
+func newSite(t *testing.T) *site {
+	t.Helper()
+	dir := t.TempDir()
+	db, err := store.OpenServer(filepath.Join(dir, "rbm.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	st, err := model.Load("../../testdata/station-sample.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.ImportStation(st, "test"); err != nil {
+		t.Fatal(err)
+	}
+	s := server.New(server.Config{DataDir: dir}, db, log.New(io.Discard, "", 0))
+	now := clock.At(clock.D(2026, time.December, 2), 10*60)
+	s.Now = func() time.Time { return now }
+	if err := s.Replan(); err != nil {
+		t.Fatal(err)
+	}
+	app, err := New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(app.Handler())
+	t.Cleanup(ts.Close)
+	jar, _ := cookiejar.New(nil)
+	if err := SetUser(db, "Sam", "admin", "correct horse", "test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetUser(db, "Max", "manager", "battery staple", "test"); err != nil {
+		t.Fatal(err)
+	}
+	return &site{t: t, srv: s, ts: ts, c: &http.Client{Jar: jar}}
+}
+
+func (s *site) login(name, pw string) {
+	resp, err := s.c.PostForm(s.ts.URL+"/login", url.Values{"name": {name}, "password": {pw}})
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	resp.Body.Close()
+	if strings.Contains(resp.Request.URL.String(), "/login") {
+		s.t.Fatalf("login as %s failed", name)
+	}
+}
+
+func (s *site) get(path string) (int, string) {
+	resp, err := s.c.Get(s.ts.URL + path)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b)
+}
+
+func (s *site) post(path string, v url.Values) (int, string) {
+	resp, err := s.c.PostForm(s.ts.URL+path, v)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b)
+}
+
+func TestSignInRequired(t *testing.T) {
+	s := newSite(t)
+	code, body := s.get("/deals")
+	if code != 200 || !strings.Contains(body, "Sign in") {
+		t.Fatal("pages must redirect to sign-in")
+	}
+	resp, _ := s.c.PostForm(s.ts.URL+"/login", url.Values{"name": {"Sam"}, "password": {"wrong password"}})
+	resp.Body.Close()
+	if !strings.Contains(resp.Request.URL.String(), "e=1") {
+		t.Fatal("a wrong password must be refused")
+	}
+}
+
+func TestEveryPageRenders(t *testing.T) {
+	s := newSite(t)
+	s.login("Sam", "correct horse")
+	for path, want := range map[string]string{
+		"/":                           "Week of",
+		"/deals":                      "Sponsor C01",
+		"/deals/C01":                  "Counts toward the 5-minute limit",
+		"/deals/new":                  "New deal",
+		"/recordings":                 "Upload a recording",
+		"/recordings?status=approved": "approved",
+		"/programmes":                 "The Sunday View",
+		"/programmes/SUN-0800":        "Due items",
+		"/plan":                       "Planned sponsorship",
+		"/plan?week=2026-12-07":       "Planned sponsorship",
+		"/log":                        "Log, broadcast day",
+		"/compliance":                 "Counted sponsorship aired",
+		"/reports":                    "Sponsor report",
+		"/reports/week":               "Weekly report",
+		"/settings":                   "Working target per clock hour",
+		"/players":                    "Studio players",
+		"/users":                      "Sam",
+	} {
+		code, body := s.get(path)
+		if code != 200 || !strings.Contains(body, want) || strings.Contains(body, "page error") {
+			t.Errorf("%s: status %d, want %q in page\n%.300s", path, code, want, body)
+		}
+	}
+	// A plan hour with owed spots.
+	h := clock.At(clock.D(2026, time.December, 3), 8*60).Unix()
+	if code, body := s.get("/plan/hour?t=" + strconv.FormatInt(h, 10)); code != 200 || !strings.Contains(body, "Owed spots") {
+		t.Errorf("plan hour: %d", code)
+	}
+}
+
+func TestManagersCantManageUsers(t *testing.T) {
+	s := newSite(t)
+	s.login("Max", "battery staple")
+	if code, _ := s.get("/users"); code != 403 {
+		t.Fatalf("a manager must not reach Users, got %d", code)
+	}
+	if code, _ := s.get("/deals"); code != 200 {
+		t.Fatal("a manager can use Deals")
+	}
+}
+
+func TestDealChangeIsRecordedAndReplanned(t *testing.T) {
+	s := newSite(t)
+	s.login("Max", "battery staple")
+	code, body := s.post("/deals/new", url.Values{"sponsor": {"Blue Mountains Bakery"}, "status": {"active"},
+		"obligation": {"contracted"}, "quota": {"12"}, "quotaKind": {"week"}, "maxPerHour": {"1"}, "counts": {"on"}})
+	if code != 200 || !strings.Contains(body, "Saved") {
+		t.Fatalf("new deal not saved: %d %.200s", code, body)
+	}
+	st, _ := s.srv.DB.Station()
+	var d *model.Deal
+	for _, x := range st.Deals {
+		if x.Sponsor == "Blue Mountains Bakery" {
+			d = x
+		}
+	}
+	if d == nil || d.Obligation != model.Contracted || d.Quota != 12 {
+		t.Fatalf("deal stored wrongly: %+v", d)
+	}
+	hist, _ := s.srv.DB.History("deal", 5)
+	if len(hist) == 0 || hist[0].By != "Max" {
+		t.Fatalf("change should be recorded against Max: %+v", hist)
+	}
+	// Bad input is refused with a message, not stored.
+	_, body = s.post("/deals/"+d.ID, url.Values{"sponsor": {"Blue Mountains Bakery"}, "status": {"active"}, "obligation": {"target"},
+		"quota": {"12"}, "quotaKind": {"week"}, "maxPerHour": {"1"}, "hours": {"evenings"}})
+	if !strings.Contains(body, "allowed hours") {
+		t.Fatalf("bad hours should be explained: %.300s", body)
+	}
+}
+
+func TestSettingsCannotPassTheLegalLimit(t *testing.T) {
+	s := newSite(t)
+	s.login("Sam", "correct horse")
+	vals := url.Values{"targetCap": {"301"}, "recovery": {"48"}, "repeatGap": {"60"}, "lookahead": {"2"},
+		"sliderMin": {"30"}, "sliderMax": {"600"}, "targetLufs": {"-16"}}
+	if _, body := s.post("/settings", vals); !strings.Contains(body, "legal limit") {
+		t.Fatal("a target over 300 s must be refused")
+	}
+	vals.Set("targetCap", "260")
+	if _, body := s.post("/settings", vals); !strings.Contains(body, "Saved") {
+		t.Fatal("valid settings should save")
+	}
+	st, _ := s.srv.DB.Station()
+	if st.Settings.TargetCapMS != 260_000 || st.Settings.TargetLUFS != -16 {
+		t.Fatalf("settings not stored: %+v", st.Settings)
+	}
+}
+
+func TestOtherSitesCantPost(t *testing.T) {
+	s := newSite(t)
+	s.login("Sam", "correct horse")
+	req, _ := http.NewRequest("POST", s.ts.URL+"/settings", strings.NewReader("targetCap=10"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "https://evil.example")
+	resp, err := s.c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 403 {
+		t.Fatalf("cross-site POST must be refused, got %d", resp.StatusCode)
+	}
+}
+
+func TestUploadMeasuresAndStores(t *testing.T) {
+	s := newSite(t)
+	s.login("Sam", "correct horse")
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, _ := mw.CreateFormFile("file", "cnb-7-12-2026.wav")
+	fw.Write(sineWAV(48000, 3.5))
+	mw.WriteField("kind", "community")
+	mw.WriteField("group", "CNB")
+	mw.WriteField("from", "2026-12-07")
+	mw.WriteField("to", "2026-12-13")
+	mw.WriteField("approve", "on")
+	mw.Close()
+	resp, err := s.c.Post(s.ts.URL+"/recordings/upload", mw.FormDataContentType(), &body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(page), "Uploaded") || !strings.Contains(string(page), "3.5 s") {
+		t.Fatalf("upload should report its measured length: %.400s", page)
+	}
+	st, _ := s.srv.DB.Station()
+	got := st.Resolve("CNB", clock.D(2026, time.December, 8))
+	if got == nil || got.SHA256 == "" || got.Status != "approved" || got.DurationMS != 3500 {
+		t.Fatalf("CNB for that week should resolve to the upload: %+v", got)
+	}
+	// It can be listened to.
+	if code, _ := s.get("/audio/" + got.SHA256); code != 200 {
+		t.Fatalf("listen: %d", code)
+	}
+}
+
+func TestSponsorReportCSV(t *testing.T) {
+	s := newSite(t)
+	s.login("Sam", "correct horse")
+	code, body := s.get("/reports/sponsor?deal=C01&from=2026-11-01&to=2026-11-30&format=csv")
+	if code != 200 || !strings.HasPrefix(body, "Date,Time,Programme,Recording,Seconds,Played in full") {
+		t.Fatalf("csv: %d %.100s", code, body)
+	}
+}
+
+func sineWAV(rate int, seconds float64) []byte {
+	n := int(float64(rate) * seconds)
+	var data bytes.Buffer
+	for i := 0; i < n; i++ {
+		v := int16(8000 * math.Sin(2*math.Pi*440*float64(i)/float64(rate)))
+		binary.Write(&data, binary.LittleEndian, v)
+		binary.Write(&data, binary.LittleEndian, v)
+	}
+	var b bytes.Buffer
+	b.WriteString("RIFF")
+	binary.Write(&b, binary.LittleEndian, uint32(36+data.Len()))
+	b.WriteString("WAVEfmt ")
+	for _, v := range []any{uint32(16), uint16(1), uint16(2), uint32(rate), uint32(rate * 4), uint16(4), uint16(16)} {
+		binary.Write(&b, binary.LittleEndian, v)
+	}
+	b.WriteString("data")
+	binary.Write(&b, binary.LittleEndian, uint32(data.Len()))
+	b.Write(data.Bytes())
+	return b.Bytes()
+}

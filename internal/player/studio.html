@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>RBM studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* RBM studio screen: "vintage valve radio".
+   Rules kept from the design (6.2): large high-contrast text, colour never the
+   only signal, nothing flashes faster than once a second, calm during a break,
+   and every animation stops if Windows asks for reduced motion.
+   No web fonts or downloads: it works offline. Georgia and Bahnschrift ship with Windows.
+   The screen is laid out at 1280x1024 and scaled to fit the window. */
+:root {
+  --walnut:#4a2a17; --walnut2:#2e180b; --brass:#c9a227; --brass-hi:#f4dc8a; --brass-lo:#7a5c12;
+  --ivory:#f3e7c9; --ivory-lo:#cdbb92; --ink:#2a1a0e; --cream:#fbf3dc; --glow:#ffcf6b; --amber:#ffb347; --red:#c0221a;
+  --eye:#5dff9a; --eye-deep:#0d6b35;                         /* the mode lamp: green = Automatic */
+  --serif:Georgia,"Times New Roman",serif;
+  --sans:"Bahnschrift","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+}
+body.manual { --eye:#7cc4ff; --eye-deep:#1c4f86; }         /* blue = Manual */
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; }
+body { background:#120a05; overflow:hidden; font-family:var(--sans); color:var(--cream); }
+#stage { width:1280px; height:1024px; position:absolute; left:50%; top:50%; transform-origin:center; }
+button { font:inherit; cursor:pointer; }
+button:disabled { opacity:.4; cursor:default; }
+
+/* ---------- the cabinet: walnut veneer ---------- */
+.cabinet { position:absolute; inset:0; border-radius:28px; padding:18px 24px 18px;
+  background:
+    repeating-linear-gradient(92deg, rgba(0,0,0,0) 0 7px, rgba(0,0,0,.10) 7px 9px, rgba(255,255,255,.03) 9px 14px),
+    repeating-radial-gradient(ellipse 900px 120px at 30% 40%, rgba(0,0,0,0) 0 18px, rgba(0,0,0,.12) 18px 22px),
+    linear-gradient(180deg, #6b3d21, var(--walnut) 40%, var(--walnut2));
+  box-shadow:inset 0 0 0 6px #2a160a, inset 0 0 60px rgba(0,0,0,.7);
+  display:flex; flex-direction:column; gap:14px; }
+.brassplate { background:linear-gradient(180deg, var(--brass-hi), var(--brass) 45%, var(--brass-lo)); color:var(--ink);
+  border-radius:10px; box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 3px 8px rgba(0,0,0,.6); }
+.screw { position:absolute; width:12px; height:12px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #fff6c8, var(--brass) 50%, var(--brass-lo));
+  box-shadow:0 1px 2px rgba(0,0,0,.6); }
+.screw::after { content:""; position:absolute; left:2px; right:2px; top:5px; height:2px; background:rgba(60,40,10,.7); transform:rotate(30deg); }
+
+/* ---------- banners: test mode and alarms ---------- */
+#testband { display:none; text-align:center; font:800 22px var(--sans); letter-spacing:.06em; padding:7px; color:#111; border-radius:10px;
+  background:repeating-linear-gradient(135deg, #ffd400 0 28px, #111 28px 56px); }
+#testband span { background:#ffd400; padding:2px 14px; border-radius:6px; }
+body.test #testband { display:block; }
+.alarm { display:none; text-align:center; font:800 28px var(--sans); padding:10px; color:#fff; border-radius:10px;
+  background:linear-gradient(90deg, #6b0d07, var(--red), #6b0d07); box-shadow:0 0 24px rgba(255,60,30,.6); }
+#volwarn { background:linear-gradient(90deg, #6b3a00, var(--amber), #6b3a00); color:#111; }
+
+/* ---------- top: tuning dial and brass plate ---------- */
+.top { display:grid; grid-template-columns:1fr 300px; gap:16px; flex:none; }
+.dial { position:relative; border-radius:18px; overflow:hidden; padding:12px 24px 14px; min-width:0;
+  background:radial-gradient(120% 140% at 50% 120%, #ffe7a3, #f3b44a 40%, #8a4b12 85%);
+  box-shadow:inset 0 0 0 4px var(--brass), inset 0 0 0 7px #3a220e, inset 0 0 40px rgba(80,30,0,.7), 0 0 40px rgba(255,170,60,.35); }
+/* Manual: the whole dial glows cool blue instead of amber, so the mode shows from across the room. */
+body.manual .dial { background:radial-gradient(120% 140% at 50% 120%, #e6f3ff, #8fc3f0 40%, #22507e 85%);
+  box-shadow:inset 0 0 0 4px var(--brass), inset 0 0 0 7px #3a220e, inset 0 0 40px rgba(0,30,80,.7), 0 0 40px rgba(90,170,255,.4); }
+body.manual .scale, body.manual .prog { color:#0b2240; }
+body.manual .scale { border-color:rgba(10,30,60,.7); }
+.dial::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(255,255,255,.35), transparent 35%); pointer-events:none; }
+.scale { position:relative; height:44px; border-bottom:2px solid rgba(60,25,0,.7); display:flex; justify-content:space-between; align-items:flex-end;
+  font:700 19px var(--serif); color:#3b1c05; padding:0 4px 4px; }
+.scale::after { content:""; position:absolute; left:0; right:0; bottom:-2px; height:12px;
+  background:repeating-linear-gradient(90deg, rgba(60,25,0,.7) 0 2px, transparent 2px 20px); }
+.needle { position:absolute; top:8px; left:9.2%; width:4px; height:64px; background:linear-gradient(#e11, #800); border-radius:2px; box-shadow:0 0 6px rgba(255,0,0,.6); }
+.prog { position:relative; margin-top:12px; color:#2a1003; min-width:0; }
+.prog .name { display:block; font:700 42px/1.1 var(--serif); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.prog .sentence { display:flex; align-items:center; gap:12px; margin-top:6px; font:600 23px var(--sans); }
+.prog .sentence b { letter-spacing:.06em; }
+/* the "magic eye": a lit lamp that is green in Automatic, blue in Manual, always with the word beside it */
+.eye { flex:none; width:30px; height:30px; border-radius:50%; border:3px solid #3a220e;
+  background:radial-gradient(circle, #fff 0 12%, var(--eye) 30%, var(--eye-deep) 85%); box-shadow:0 0 14px var(--eye), 0 0 30px var(--eye); }
+.ident { position:relative; display:flex; flex-direction:column; gap:10px; padding:12px 16px; }
+.ident .badge { font:700 18px var(--serif); text-align:center; padding:4px 10px 0; }
+.ident .badge b { display:block; font-size:32px; letter-spacing:.04em; }
+.lever { display:flex; border-radius:12px; overflow:hidden; box-shadow:inset 0 2px 6px rgba(0,0,0,.6); background:#21120a; }
+.lever button { flex:1; font:700 19px var(--sans); min-height:56px; padding:8px 4px; border:none; color:var(--ivory-lo); background:transparent; letter-spacing:.06em; }
+.lever button.on { color:var(--ink); background:linear-gradient(180deg, var(--ivory), var(--ivory-lo)); box-shadow:inset 0 -3px 0 rgba(0,0,0,.25); }
+.lever button.on::before { content:"\25CF  "; color:var(--eye-deep); }
+#problemBtn { font:700 18px var(--sans); min-height:46px; border-radius:10px; border:2px solid #4a3208; color:#2a1003;
+  background:linear-gradient(180deg, #fff6d8, #e8d29a); box-shadow:0 3px 0 #7a5c12; }
+#foot { font:600 13px var(--sans); text-align:center; color:#3b2405; min-height:16px; }
+
+/* ---------- middle ---------- */
+.middle { position:relative; flex:1; min-height:0; display:grid; grid-template-columns:770px 1fr; gap:16px; }
+.panel { position:relative; border-radius:18px; padding:12px 20px; background:linear-gradient(180deg, #2b190c, #1c0f06);
+  box-shadow:inset 0 0 0 3px var(--brass-lo), inset 0 2px 12px rgba(0,0,0,.8); color:var(--cream); }
+.panel h4 { margin:0 0 8px; font:700 16px var(--sans); letter-spacing:.18em; text-transform:uppercase; color:var(--brass-hi); }
+.left { display:flex; flex-direction:column; gap:10px; min-height:0; }
+.right { display:flex; flex-direction:column; gap:12px; min-height:0; }
+.right .panel { overflow:auto; flex:none; max-height:36%; }
+.right .panel:last-child { flex:1; max-height:none; }
+
+.meters { display:grid; grid-template-columns:270px 1fr; gap:16px; align-items:center; flex:none; }
+.vu { position:relative; height:118px; border-radius:12px; overflow:hidden;
+  background:radial-gradient(130% 120% at 50% 100%, #fff9e6, #f3e2b6 60%, #d8c28a); box-shadow:inset 0 0 0 3px var(--brass), inset 0 0 18px rgba(120,80,20,.5); }
+.vu svg { position:absolute; left:0; top:4px; width:100%; height:96px; }
+#vuNeedle { transition:transform .6s cubic-bezier(.3,1.4,.5,1); }
+.vu .label { position:absolute; bottom:6px; left:0; right:0; text-align:center; font:700 13px var(--sans); color:#5a3a10; letter-spacing:.2em; }
+.status { font-size:22px; line-height:1.3; min-width:0; }
+.status b { color:var(--glow); font:700 30px var(--sans); font-variant-numeric:tabular-nums; }
+.line { font-size:20px; margin-top:6px; padding:7px 12px; border-radius:10px; background:rgba(255,255,255,.05); border:1px solid rgba(244,220,138,.3); }
+.late { color:#2a1003; font-weight:800; background:linear-gradient(180deg, #ffe0a0, var(--amber)); border:2px solid #fff3c0;
+  box-shadow:0 0 18px rgba(255,170,60,.55); animation:latepulse 2s ease-in-out infinite; }
+@keyframes latepulse { 50% { box-shadow:0 0 30px rgba(255,170,60,.9); } }
+.left > .line { margin:0; flex:none; }
+.line button { font:700 18px var(--sans); min-height:44px; margin-left:12px; padding:4px 14px; border-radius:10px; border:2px solid #4a3208; color:var(--ink);
+  background:linear-gradient(180deg, #fffdf4, var(--ivory) 55%, var(--ivory-lo)); }
+
+#breakArea { flex:1; min-height:0; display:flex; flex-direction:column; gap:6px; }
+.lenrow { display:flex; align-items:baseline; justify-content:space-between; font-size:22px; }
+.lenrow .len { font:700 46px var(--serif); color:var(--glow); text-shadow:0 0 18px rgba(255,180,60,.6); font-variant-numeric:tabular-nums; }
+#slider { -webkit-appearance:none; appearance:none; width:100%; height:56px; background:transparent; margin:0; cursor:pointer; flex:none; }
+#slider::-webkit-slider-runnable-track { height:14px; border-radius:7px;
+  background:linear-gradient(90deg, var(--brass-lo), var(--brass-hi) var(--fill,0%), #120903 var(--fill,0%));
+  box-shadow:inset 0 2px 5px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.08); }
+#slider::-webkit-slider-thumb { -webkit-appearance:none; width:52px; height:52px; margin-top:-19px; border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, #fffaf0, var(--ivory) 40%, var(--ivory-lo) 75%, #8f7a52);
+  box-shadow:0 4px 10px rgba(0,0,0,.7), inset 0 -3px 4px rgba(0,0,0,.2); }
+#slider::-moz-range-track { height:14px; border-radius:7px; background:#120903; }
+#slider::-moz-range-progress { height:14px; border-radius:7px; background:linear-gradient(90deg, var(--brass-lo), var(--brass-hi)); }
+#slider::-moz-range-thumb { width:52px; height:52px; border:none; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fffaf0, var(--ivory) 40%, var(--ivory-lo) 75%, #8f7a52); }
+#preview { flex:1; min-height:0; overflow:hidden; font-size:19px; color:var(--ivory-lo); }
+#preview .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+.chip { padding:3px 11px; border-radius:999px; font-size:17px; color:var(--ivory); background:rgba(243,231,201,.08); border:1px solid rgba(243,231,201,.35); }
+.chip em { font-style:normal; font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--brass-hi); margin-left:6px; }
+.k-sponsor { border-color:var(--glow); } .k-notice { border-style:dashed; }
+#start { flex:none; position:relative; width:100%; height:96px; margin-bottom:8px; border-radius:22px; border:none;
+  font:800 40px var(--serif); letter-spacing:.06em; color:var(--ink);
+  background:linear-gradient(180deg, #fffdf4, var(--ivory) 50%, var(--ivory-lo));
+  box-shadow:0 7px 0 #8f7a52, 0 12px 20px rgba(0,0,0,.6), inset 0 2px 0 #fff; }
+#start:active:not(:disabled) { transform:translateY(5px); box-shadow:0 2px 0 #8f7a52, 0 4px 10px rgba(0,0,0,.6); }
+#start small { display:block; font:600 19px var(--sans); color:#6b4a1a; letter-spacing:.04em; }
+#start::before { content:""; position:absolute; left:28px; top:22px; width:34px; height:50px; border-radius:16px 16px 8px 8px;
+  background:radial-gradient(circle at 50% 70%, #ffd27a, #ff8c1a 45%, #7a2a00 80%); box-shadow:0 0 18px #ff9a2a, 0 0 40px rgba(255,140,30,.6);
+  animation:warm 3s ease-in-out infinite alternate; }
+#start:disabled::before { background:#5a4a3a; box-shadow:none; animation:none; }
+@keyframes warm { to { filter:brightness(1.25); } }
+.idlemsg { flex:1; display:flex; align-items:center; justify-content:center; text-align:center; font:700 30px var(--serif); color:var(--ivory-lo); padding:20px; }
+
+.buttons { display:flex; flex-wrap:wrap; gap:10px; }
+.buttons button { font:600 19px/1.15 var(--sans); padding:8px 16px; min-height:64px; border-radius:30px; color:var(--ink); text-align:center;
+  border:2px solid var(--brass); background:linear-gradient(180deg, #fffdf4, var(--ivory) 55%, var(--ivory-lo)); box-shadow:0 4px 0 #7a6440, 0 6px 10px rgba(0,0,0,.5); }
+.buttons button small { display:block; font-size:14px; color:#6b4a1a; }
+.buttons button:active:not(:disabled) { transform:translateY(3px); box-shadow:0 1px 0 #7a6440; }
+#promos button { background:linear-gradient(180deg, #f6e1c0, #e2bf8a 55%, #b98f50); }
+.none { color:#9c8a6a; font-size:19px; font-style:italic; }
+
+/* ---------- bottom: the Play now / Play next row ---------- */
+#safety { flex:none; display:flex; align-items:center; gap:12px; padding:12px 16px; border-radius:18px;
+  background:linear-gradient(180deg, #2b190c, #1c0f06); box-shadow:inset 0 0 0 3px var(--brass-lo); }
+#safety .label { flex:none; width:118px; font:800 22px/1.1 var(--serif); color:var(--glow); letter-spacing:.08em; text-transform:uppercase; }
+#safetyBtns { flex:1; display:flex; gap:10px; min-width:0; }
+#safetyBtns button { flex:1; min-width:0; height:76px; font:700 20px/1.15 var(--sans); border-radius:16px; color:#2a1003; padding:4px 8px;
+  border:2px solid #8a5a10; background:linear-gradient(180deg, #ffe6a8, #f2b544 55%, #b97a12); box-shadow:0 5px 0 #6b4508, 0 8px 12px rgba(0,0,0,.5); }
+#safetyBtns button.fire { color:#fff; border-color:#5e0d08; background:linear-gradient(180deg, #e2554a, #b3241b 55%, #7a120c); box-shadow:0 5px 0 #4a0905, 0 8px 12px rgba(0,0,0,.5); }
+#safetyBtns button:active { transform:translateY(4px); }
+
+/* ---------- overlays inside the middle: on air, start-of-show card, mode, problem ---------- */
+.overlay { position:absolute; inset:0; z-index:10; display:none; border-radius:18px; }
+.overlay.show { display:flex; }
+/* Solid: nothing from the idle screen may show through behind the countdown. */
+#breakbox { background:radial-gradient(70% 80% at 50% 55%, #3a1e0a, #1a0d05 75%); box-shadow:inset 0 0 0 3px var(--brass-lo);
+  display:none; grid-template-columns:1fr 440px 1fr; gap:24px; align-items:center; padding:20px 30px; }
+#breakbox.show { display:grid; }
+#onair { position:absolute; top:16px; left:50%; transform:translateX(-50%); padding:8px 34px; border-radius:12px; white-space:nowrap;
+  font:800 32px var(--serif); letter-spacing:.24em; color:#fff4d6; background:#7a0e08;
+  box-shadow:0 0 0 4px var(--brass), 0 0 30px rgba(255,60,30,.7), inset 0 0 14px rgba(255,200,120,.5); text-shadow:0 0 10px #ffb070; }
+.side { font-size:23px; min-width:0; overflow-wrap:anywhere; }
+.side .tag { display:block; font:700 15px var(--sans); letter-spacing:.2em; text-transform:uppercase; color:var(--brass-hi); }
+.side b { display:block; font:700 31px/1.15 var(--serif); margin:6px 0; }
+#dialcol { display:flex; flex-direction:column; align-items:center; }
+.bigdial { position:relative; width:400px; height:400px; border-radius:50%; margin-top:48px;
+  background:radial-gradient(circle, #fff3c4, #f6c35a 45%, #a85a12 80%, #4a2306);
+  box-shadow:0 0 0 10px var(--brass), 0 0 0 14px #2a160a, 0 0 70px rgba(255,170,60,.6), inset 0 0 40px rgba(90,30,0,.6); }
+#ring { position:absolute; inset:0; width:400px; height:400px; }
+#ring circle { fill:none; stroke-width:7; }
+#ring .bg { stroke:rgba(60,25,0,.22); }
+#ring .fg { stroke:#7a2a00; stroke-linecap:round; transform:rotate(-90deg); transform-origin:50% 50%; transition:stroke-dashoffset .25s linear; }
+#count { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  font:700 128px/1 var(--serif); color:#2a1003; font-variant-numeric:tabular-nums; }
+#count small { font:700 20px var(--sans); letter-spacing:.2em; color:#6b2a05; margin-top:8px; }
+#breakbox.soon .bigdial { background:radial-gradient(circle, #fff, #ffd27a 45%, #c0221a 85%, #4a0905); }
+#breakbox.soon #ring .fg { stroke:#5a0905; }
+#soon { margin-top:22px; font:800 26px var(--serif); letter-spacing:.12em; color:var(--amber); text-shadow:0 0 12px rgba(255,170,60,.8); text-align:center; }
+#breakbox.soon #soon { color:#fff; letter-spacing:.2em; animation:blink1 1s steps(2) infinite; }
+@keyframes blink1 { 50% { opacity:.45; } }
+#stopbtn { margin-top:20px; height:130px; width:100%; border-radius:20px; border:none; font:800 38px var(--serif); letter-spacing:.08em; color:#fff;
+  background:linear-gradient(180deg, #e2554a, #b3241b 55%, #7a120c); box-shadow:0 7px 0 #4a0905, 0 12px 20px rgba(0,0,0,.6); }
+#stopbtn:active { transform:translateY(5px); box-shadow:0 2px 0 #4a0905; }
+#sparks { position:fixed; inset:0; pointer-events:none; z-index:50; }
+
+#cardbox, #modebox, #problembox { background:rgba(20,10,4,.86); align-items:center; justify-content:center; }
+.card { width:92%; max-width:1080px; max-height:94%; overflow:auto; padding:26px 34px; border-radius:22px; position:relative; color:var(--cream);
+  background:linear-gradient(180deg, #3a2210, #24140a); box-shadow:inset 0 0 0 4px var(--brass), inset 0 0 0 8px #2a160a, 0 20px 60px rgba(0,0,0,.8); font-size:25px; }
+.card h2 { margin:0 0 10px; font:700 40px/1.15 var(--serif); color:var(--glow); text-shadow:0 0 16px rgba(255,180,60,.5); }
+.card p { margin:10px 0; }
+.card .modeline { display:flex; align-items:center; gap:12px; font-weight:600; }
+.card .actions { display:flex; gap:18px; margin-top:22px; flex-wrap:wrap; }
+.card .actions button, .problemopts button { min-height:72px; padding:8px 26px; font:700 25px var(--sans); border-radius:16px; color:var(--ink);
+  border:2px solid var(--brass); background:linear-gradient(180deg, #fffdf4, var(--ivory) 55%, var(--ivory-lo)); box-shadow:0 5px 0 #7a6440; }
+.card .actions button.primary { font-family:var(--serif); font-size:30px; min-width:260px; background:linear-gradient(180deg, #ffe6a8, #f2b544 55%, #b97a12); border-color:#8a5a10; box-shadow:0 5px 0 #6b4508; }
+.problemopts { display:flex; flex-wrap:wrap; gap:12px; }
+.problemopts button { min-height:60px; font-size:22px; }
+.problemopts button.on { box-shadow:0 0 0 4px var(--red), 0 5px 0 #7a6440; }
+/* bulbs round the start-of-show card */
+.marquee::after { content:""; position:absolute; inset:6px; border-radius:18px; pointer-events:none;
+  background:repeating-linear-gradient(90deg, #ffe066 0 8px, transparent 8px 24px) top/100% 4px no-repeat,
+             repeating-linear-gradient(90deg, #ffe066 0 8px, transparent 8px 24px) bottom/100% 4px no-repeat;
+  filter:drop-shadow(0 0 4px #ffb000); animation:chase 1.2s linear infinite; }
+@keyframes chase { to { background-position:24px 0, -24px 100%; } }
+
+#err { display:none; position:absolute; left:20%; right:20%; top:8px; z-index:40; padding:12px 18px; border-radius:12px; text-align:center;
+  font:800 22px var(--sans); color:#fff; background:#7a120c; border:3px solid var(--brass); box-shadow:0 10px 30px rgba(0,0,0,.7); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation:none !important; transition:none !important; }
+}
+</style></head>
+<body>
+<canvas id="sparks"></canvas>
+<div id="stage"><div class="cabinet">
+ <div id="testband"><span>TEST MODE – nothing played here counts or goes in reports</span></div>
+ <div id="nosound" class="alarm">No sound output – tell the station</div>
+ <div id="volwarn" class="alarm"></div>
+ <div id="noplan" class="alarm">No plan yet – the station's server hasn't sent one. Tell the station.</div>
+
+ <div class="top">
+  <div class="dial">
+   <div class="scale"><span>88</span><span>90</span><span>92</span><span>94</span><span>96</span><span>98</span><span>100</span><span>102</span><span>104</span><span>106</span><span>108</span></div>
+   <div class="needle"></div>
+   <div class="prog"><span class="name" id="prog"></span><span class="sentence"><span class="eye"></span><span id="sentence"></span></span></div>
+  </div>
+  <div class="ident brassplate"><span class="screw" style="left:8px;top:8px"></span><span class="screw" style="right:8px;top:8px"></span>
+   <div class="badge">Radio Blue Mountains<b>89.1 FM</b></div>
+   <div class="lever"><button id="m-auto" onclick="askMode('auto')">AUTOMATIC</button><button id="m-manual" onclick="askMode('manual')">MANUAL</button></div>
+   <button id="problemBtn" onclick="openProblem()">Report a problem</button>
+   <div id="foot"></div>
+  </div>
+ </div>
+
+ <div class="middle">
+  <div id="err" role="alert"></div>
+  <div class="left">
+   <div class="panel meters" id="meterbox">
+    <div class="vu"><svg viewBox="0 0 290 130" preserveAspectRatio="xMidYMid meet">
+      <path d="M30 120 A120 120 0 0 1 260 120" fill="none" stroke="#5a3a10" stroke-width="3"/>
+      <path d="M222 50 A120 120 0 0 1 260 120" fill="none" stroke="#c0221a" stroke-width="9"/>
+      <g stroke="#5a3a10" stroke-width="2"><line x1="38" y1="88" x2="47" y2="92"/><line x1="66" y1="50" x2="73" y2="57"/><line x1="105" y1="26" x2="109" y2="35"/>
+        <line x1="145" y1="18" x2="145" y2="28"/><line x1="185" y1="26" x2="181" y2="35"/><line x1="224" y1="50" x2="217" y2="57"/></g>
+      <g id="vuNeedle" style="transform-origin:145px 128px"><line x1="145" y1="128" x2="145" y2="22" stroke="#1a0d05" stroke-width="3" stroke-linecap="round"/></g>
+      <circle cx="145" cy="128" r="9" fill="#2a1a0e"/></svg><div class="label">SPONSORSHIP</div></div>
+    <div class="status">This hour: <b id="meterText">0:00</b> of <span id="meterTarget">4:30</span><div id="owed" class="line"></div></div>
+   </div>
+   <div id="showstartLine" class="line late" style="display:none"></div>
+   <div id="noticeLine" class="line" style="display:none"></div>
+   <div class="panel" id="breakArea">
+    <h4>Your next break</h4>
+    <div class="lenrow"><span>Break length</span><span class="len" id="len">0:00</span></div>
+    <input type="range" id="slider" min="30000" max="600000" step="1000" aria-label="break length">
+    <div id="preview"></div>
+    <button id="start" onclick="startBreak()">START BREAK</button>
+   </div>
+   <div class="panel idlemsg" id="idlemsg" style="display:none">Off air – no programme scheduled. Breaks play no sponsorship.</div>
+  </div>
+  <div class="right">
+   <div class="panel"><h4>Your show IDs</h4><div class="buttons" id="own"></div></div>
+   <div class="panel"><h4>Station IDs</h4><div class="buttons" id="station"></div></div>
+   <div class="panel"><h4>Promos for other programmes</h4><div class="buttons" id="promos"></div></div>
+  </div>
+
+  <div class="overlay" id="breakbox">
+   <div id="onair">ON THE AIR</div>
+   <div class="side" style="text-align:right"><span class="tag">Now playing</span><b id="nowTitle"></b><span id="itemLeft"></span></div>
+   <div id="dialcol">
+    <div class="bigdial"><svg id="ring" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="45"/><circle class="fg" id="ringfg" cx="50" cy="50" r="45"/></svg>
+     <div id="count"><span id="countNum">0:00</span><small>LEFT IN THIS BREAK</small></div></div>
+    <div id="soon">… then it's back to you</div>
+   </div>
+   <div class="side"><span class="tag">Next</span><b id="nextTitle"></b><span id="nextMore"></span>
+    <button id="stopbtn" onclick="act('/stop')">STOP BREAK</button></div>
+  </div>
+
+  <div class="overlay" id="cardbox"><div class="card marquee">
+   <h2 id="cardTitle"></h2><p class="modeline"><span class="eye"></span><span id="cardMode"></span></p><div id="cardItems"></div>
+   <div class="actions" id="cardActions"></div></div></div>
+
+  <div class="overlay" id="modebox"><div class="card">
+   <h2 id="modeTitle"></h2><p id="modeText"></p>
+   <div class="actions"><button class="primary" id="modeYes">Switch</button><button onclick="hide('modebox')">Cancel</button></div></div></div>
+
+  <div class="overlay" id="problembox"><div class="card">
+   <h2>Report a problem</h2><p>Choose what's wrong (optional), then Send. The station is told within about a minute.</p>
+   <div class="problemopts" id="problemopts"></div>
+   <div class="actions"><button class="primary" onclick="sendProblem()">Send</button><button onclick="hide('problembox')">Cancel</button></div></div></div>
+ </div>
+
+ <div id="safety"><span class="label" id="playLabel">Play now</span><span id="safetyBtns"></span></div>
+</div></div>
+<script>
+let S = null, sliderTouched = false, lastOcc = '', previewTimer = null, problemKind = '', previewSeq = 0;
+let wasPlaying = false, breakTotal = 0;
+const $ = id => document.getElementById(id);
+const mmss = ms => { const s = Math.max(0, Math.round(ms/1000)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
+function show(id){ $(id).classList.add('show'); } function hide(id){ $(id).classList.remove('show'); }
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const RING = 2 * Math.PI * 45;
+$('ringfg').style.strokeDasharray = RING;
+
+// Lay out at 1280x1024 and scale to the window.
+function fit() { const s = Math.min(innerWidth / 1280, innerHeight / 1024);
+  $('stage').style.transform = 'translate(-50%,-50%) scale(' + s + ')'; }
+addEventListener('resize', fit); fit();
+
+async function post(path, body) {
+  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json','X-RBM-Studio':'1'}, body:JSON.stringify(body||{})});
+  const j = await r.json().catch(()=>null);
+  if (!r.ok) { flash((j && j.error) || 'Something went wrong'); return null; }
+  return j;
+}
+function act(path, body) { post(path, body).then(poll); }
+function flash(msg) { const e=$('err'); e.textContent = msg; e.style.display='block'; clearTimeout(flash.t); flash.t=setTimeout(()=>e.style.display='none', 8000); }
+function fill(el, items, onclick, disabled, short) {
+  el.replaceChildren(...items.map(it => { const b = document.createElement('button');
+    b.append(document.createTextNode(it.title)); b.title = it.title;
+    if (!short) { const sm = document.createElement('small'); sm.textContent = mmss(it.ms); b.append(sm); }
+    if (/fire/i.test(it.title)) b.className = 'fire';
+    b.disabled = disabled; b.onclick = () => onclick(it); return b; }));
+  if (!items.length) { const s=document.createElement('span'); s.className='none'; s.textContent='None'; el.replaceChildren(s); }
+}
+function modeSentence(m, el) {
+  el.replaceChildren();
+  const b = document.createElement('b'); b.textContent = m === 'manual' ? 'MANUAL' : 'AUTOMATIC';
+  el.append(b, document.createTextNode(m === 'manual' ? ' – breaks are sponsors and notices only; play your IDs and promos yourself'
+    : ' – breaks include your show ID and promos'));
+}
+// Shrink the programme name until it fits the dial.
+function fitName() { const n = $('prog'); let f = 42; n.style.fontSize = f + 'px';
+  while (n.scrollWidth > n.clientWidth && f > 26) { f -= 2; n.style.fontSize = f + 'px'; } }
+
+// A shower of warm valve sparks when a break ends. Visual only; never with reduced motion.
+function burst() {
+  if (reduceMotion) return;
+  const c = $('sparks'), x = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+  const cols = ['#ffcf6b','#ffb347','#f4dc8a','#ff8c1a','#fff3c4'];
+  const ps = Array.from({length: 120}, () => ({x: innerWidth/2, y: innerHeight*0.5, vx: (Math.random()-0.5)*16,
+    vy: -Math.random()*16-5, r: Math.random()*4+2, c: cols[Math.floor(Math.random()*cols.length)]}));
+  const t0 = performance.now();
+  (function frame(t) {
+    const k = (t - t0) / 1500;
+    x.clearRect(0, 0, c.width, c.height);
+    if (k > 1) return;
+    for (const p of ps) { p.x += p.vx; p.y += p.vy; p.vy += 0.55;
+      x.globalAlpha = 1 - k; x.fillStyle = p.c; x.shadowColor = p.c; x.shadowBlur = 10; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 6.3); x.fill(); }
+    requestAnimationFrame(frame);
+  })(t0);
+}
+
+let lastProg = null;
+function render() {
+  const s = S; if (!s) return;
+  document.body.classList.toggle('manual', s.promoMode === 'manual');
+  document.body.classList.toggle('test', s.testMode);
+  document.body.classList.toggle('playing', !!s.playing);
+  $('nosound').style.display = s.audioOk ? 'none' : 'block';
+  $('noplan').style.display = s.noPlan ? 'block' : 'none';
+  $('volwarn').style.display = s.volumeWarn ? 'block' : 'none';
+  $('volwarn').textContent = s.volumeWarn ? 'Windows volume changed: ' + s.volumeWarn + ' – tell the station' : '';
+  if (s.onAir) modeSentence(s.promoMode, $('sentence')); else $('sentence').textContent = 'No programme scheduled now';
+  $('m-auto').classList.toggle('on', s.promoMode !== 'manual'); $('m-manual').classList.toggle('on', s.promoMode === 'manual');
+  $('m-auto').disabled = $('m-manual').disabled = !s.onAir;
+  if (s.error) flash(s.error);
+  const progText = s.onAir ? s.programme + ' · ' + s.hourLabel + ' hour' : 'Off air';
+  if (progText !== lastProg) { $('prog').textContent = progText; lastProg = progText; fitName(); }
+  $('meterbox').style.display = s.onAir ? '' : 'none';
+  $('meterText').textContent = mmss(s.countedMs); $('meterTarget').textContent = mmss(s.targetMs);
+  const frac = Math.min(1.08, s.countedMs / Math.max(1, s.targetMs));
+  $('vuNeedle').style.transform = 'rotate(' + (-62 + 124 * frac / 1.08) + 'deg)';
+  const owed = $('owed');
+  owed.className = 'line ' + (s.owedLate ? 'late' : '');
+  owed.textContent = !s.onAir ? '' : s.owedCount ? (s.owedLate ? 'Owed – take a break soon: ' : 'Still owed: ') + s.owedCount + ' sponsor' + (s.owedCount>1?'s':'') + ' (' + mmss(s.owedMs) + ')' : 'Nothing owed – you’re square for this hour.';
+  const ss = $('showstartLine');
+  ss.style.display = s.showStartDue && !s.playing ? '' : 'none';
+  if (s.showStartDue) { ss.replaceChildren(document.createTextNode((s.showStart.map(x=>x.title).join(' and ')) + ' not played yet'));
+    const b=document.createElement('button'); b.textContent='Play it now'; b.onclick=()=>act('/ack',{play:true}); ss.appendChild(b); }
+  const nl = $('noticeLine');
+  nl.style.display = s.notices && s.notices.length ? '' : 'none';
+  nl.className = 'line ' + (s.noticeLate ? 'late' : '');
+  if (s.notices && s.notices.length) nl.textContent = 'Still to play this show: ' + s.notices.map(n => n.title + ' (' + mmss(n.ms) + ')').join(', ') + (s.noticeLate ? ' – play it in your next break' : '');
+  // Fader
+  const sl = $('slider');
+  sl.min = s.sliderMin || 30000; sl.max = s.sliderMax || 600000;
+  const occ = s.programme + s.hourLabel;
+  if (!sliderTouched || occ !== lastOcc) { sl.value = s.sliderDefault || sl.min; lastOcc = occ; sliderTouched = false; schedulePreview(); }
+  sl.style.setProperty('--fill', (100 * (sl.value - sl.min) / Math.max(1, sl.max - sl.min)) + '%');
+  $('len').textContent = mmss(+sl.value);
+  const busy = !!s.playing;
+  $('start').disabled = busy || !s.audioOk || s.noPlan;
+  $('start').replaceChildren(document.createTextNode('START BREAK'));
+  const sm = document.createElement('small'); sm.textContent = mmss(+sl.value) + ' · ' + (s.promoMode === 'manual' ? 'manual' : 'automatic'); $('start').appendChild(sm);
+  $('breakArea').style.display = s.onAir ? '' : 'none';
+  $('idlemsg').style.display = s.onAir ? 'none' : '';
+  fill($('own'), s.own || [], it => act('/instant', {id: it.id}), busy);
+  fill($('station'), s.station || [], it => act('/instant', {id: it.id}), busy);
+  fill($('promos'), s.promos || [], it => act('/instant', {id: it.id}), busy);
+  // Warnings play now when idle, or straight after the current item during a break (R6, design 5.3).
+  $('playLabel').textContent = busy ? 'Play next' : 'Play now';
+  fill($('safetyBtns'), s.safety || [], it => act('/instant', {id: it.id}), false, true);
+  // On air
+  const bb = $('breakbox');
+  if (s.playing) {
+    if (!wasPlaying) breakTotal = 0;
+    show('breakbox');
+    const p = s.playing, cur = p.items[p.index], nxt = p.items[p.index+1];
+    const more = p.items.length - p.index - 2;
+    breakTotal = Math.max(breakTotal, p.totalLeftMs);
+    $('countNum').textContent = mmss(p.totalLeftMs);
+    $('ringfg').style.strokeDashoffset = RING * (1 - p.totalLeftMs / Math.max(1, breakTotal));
+    const soon = p.totalLeftMs <= 10000;
+    bb.classList.toggle('soon', soon);
+    $('soon').textContent = soon ? 'STAND BY – MIC SOON' : '… then it’s back to you';
+    $('nowTitle').textContent = cur ? cur.title : '';
+    $('itemLeft').textContent = cur ? mmss(p.itemLeftMs) + ' left' : '';
+    $('nextTitle').textContent = nxt ? nxt.title : 'Back to you!';
+    $('nextMore').textContent = nxt && more > 0 ? 'then ' + more + ' more' : '';
+  } else {
+    if (wasPlaying) burst();
+    hide('breakbox');
+  }
+  wasPlaying = !!s.playing;
+  // Start-of-show card (never during a break)
+  if (s.card && !s.playing) {
+    const c = s.card; show('cardbox');
+    $('cardTitle').textContent = 'Lights up on ' + c.programme + '!';
+    modeSentence(c.mode, $('cardMode'));
+    const items = $('cardItems'); items.replaceChildren();
+    if (c.showStart && c.showStart.length) { const p=document.createElement('p'); p.textContent = 'Play at the start of the show: ' + c.showStart.map(x=>x.title + ' (' + mmss(x.ms) + ')').join(', '); items.appendChild(p); }
+    if (c.openers && c.openers.length) { const p=document.createElement('p'); p.textContent = 'Opens your first break: ' + c.openers.map(x=>x.title + ' (' + mmss(x.ms) + ')').join(', '); items.appendChild(p); }
+    const a = $('cardActions'); a.replaceChildren();
+    const mk = (t, cls, fn) => { const b=document.createElement('button'); b.textContent=t; if (cls) b.className=cls; b.onclick=fn; a.appendChild(b); };
+    if (c.showStart && c.showStart.length) {
+      const total = c.showStart.reduce((x,y)=>x+y.ms,0);
+      mk('Play now (' + mmss(total) + ')', 'primary', () => act('/ack', {play:true}));
+      mk('Later', '', () => act('/ack', {play:false}));
+    } else {
+      mk('Let’s go', 'primary', () => act('/ack', {play:false}));
+      if (c.openers && c.openers.length) mk('Play openers now', '', () => act('/ack', {play:true, openers:true}));
+    }
+  } else hide('cardbox');
+  $('foot').textContent = 'Studio ' + s.studio + (s.notSynced ? ' · not synced since ' + (s.syncedAt && !s.syncedAt.startsWith('0001') ? new Date(s.syncedAt).toLocaleTimeString() : 'start-up') : '');
+}
+function askMode(m) {
+  if (!S || !S.onAir || (S.promoMode || 'auto') === m) return;
+  $('modeTitle').textContent = 'Switch to ' + (m === 'manual' ? 'MANUAL' : 'AUTOMATIC') + '?';
+  $('modeText').textContent = m === 'manual' ? 'Breaks will only play sponsors and notices. You’ll play your own IDs and promos with the buttons. This is remembered for ' + S.programme + '.'
+    : 'Breaks will also play your show ID and promos for other programmes. This is remembered for ' + S.programme + '.';
+  $('modeYes').onclick = () => { hide('modebox'); act('/mode', {mode:m}); };
+  show('modebox');
+}
+function openProblem() {
+  problemKind = '';
+  const o = $('problemopts'); o.replaceChildren(...['No sound', 'Wrong item played', 'Screen frozen', 'Something else'].map(k => {
+    const b = document.createElement('button'); b.textContent = k; b.onclick = () => { problemKind = k; [...o.children].forEach(x=>x.classList.toggle('on', x===b)); }; return b; }));
+  show('problembox');
+}
+function sendProblem() { hide('problembox'); post('/problem', {kind: problemKind}).then(() => flash('Sent. The station has been told.')); }
+function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(doPreview, 80); }
+async function doPreview() {
+  if (!S || !S.onAir || S.playing) return;
+  const seq = ++previewSeq, len = +$('slider').value;
+  const r = await fetch('/preview', {method:'POST', headers:{'Content-Type':'application/json','X-RBM-Studio':'1'}, body:JSON.stringify({lengthMs: len})});
+  if (seq !== previewSeq || !r.ok) return;
+  const p = await r.json();
+  const el = $('preview'); el.replaceChildren();
+  const head = document.createElement('div'); head.textContent = 'Will play ' + mmss(p.totalMs) + ':'; el.appendChild(head);
+  const chips = document.createElement('div'); chips.className = 'chips';
+  chips.append(...p.items.map(it => { const c = document.createElement('span'); c.className = 'chip k-' + it.kind.replace(/ /g, '-');
+    const em = document.createElement('em'); em.textContent = it.kind; c.append(document.createTextNode(it.title), em); return c; }));
+  el.appendChild(chips);
+  if (p.left && p.left.length) { const l=document.createElement('div'); l.textContent = 'Not in this break: ' + p.left.join('; '); el.appendChild(l); }
+}
+function startBreak() { act('/start', {lengthMs: +$('slider').value}); sliderTouched = false; }
+$('slider').addEventListener('input', () => { sliderTouched = true; render(); schedulePreview(); });
+$('slider').addEventListener('wheel', e => { e.preventDefault(); const sl=$('slider'); sl.value = +sl.value + (e.deltaY < 0 ? 15000 : -15000); sliderTouched = true; render(); schedulePreview(); }, {passive:false});
+let polling = false;
+async function poll() {
+  if (polling) return; polling = true;
+  try { const r = await fetch('/state', {cache:'no-store'}); S = await r.json(); render(); } catch (e) { flash('Lost touch with the player program – tell the station'); }
+  polling = false;
+}
+setInterval(poll, 250); poll();
+setInterval(() => { if (S && !S.playing) schedulePreview(); }, 15000);
+</script></body></html>
