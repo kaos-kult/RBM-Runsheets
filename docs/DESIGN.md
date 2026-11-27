@@ -47,7 +47,7 @@ The server re-plans as plays come in, so missed spots move to later hours. Its w
 | **Category** | What a recording is and whether it counts toward the limit: Paid, Government, In-kind, Undecided sponsorship, Station ID, Programme ID, Programme promo, Community, Safety. **Counting is a property of the category**, set by management (R13, R31, R29). |
 | **Deal** | One sponsor agreement: quota (per week, or a total over a period), dates, obligation (Contracted / Target / Filler), priority, restrictions, recordings. |
 | **Slot** | One clock hour of one programme on one date (e.g. Sun 29 Nov, 08:00, The Sunday View). If a programme changes at half past, two programmes share the clock hour, and they **share the hour's counted capacity** (R12). |
-| **Allotment** | "One play of deal X is planned for slot S". The planner creates allotments; plays satisfy them. Each has a *waiting-since* time (`OwedSince` in the code), so the one waiting longest goes first (R4). |
+| **Allotment** | "One play of deal X is planned for slot S". The planner creates allotments; plays satisfy them. Each has a *waiting-since* time, so the one waiting longest goes first (R4). |
 | **Due rule** | A rule that makes an uncounted item due in a programme: which item (a recording, or a group such as CNB), which programmes, which hour, how often, and how firmly. **Show-start items** (content warning, Codes of Practice) play at the very start of the programme. **Openers** (Acknowledgement or Welcome to Country) always go in the programme's first break. **Notices** (CNB, BMCC) go in when they fit. A rule can **carry forward** to the next programme that airs if its own programme doesn't go ahead. The starting rules are taken from today's sheets (section 18). |
 | **Break** | One press of the break button: a list of items, fixed when the presenter presses Start. |
 | **Play** | One item that went to air, logged with start and end, whether it played fully, and whether it counts (R50). |
@@ -74,7 +74,7 @@ All times are stored as UTC instants. Clock hours are worked out in `Australia/S
 | `programme_change` | date, programme_id, kind (cancelled / special_no_sponsorship / time_change), detail |
 | `due_rule` | id, item (recording or group, e.g. CNB), programmes (list, or all), hour (1 = the programme's first hour, or any), frequency (once per programme / once per hour / once per day), strength (**show start** / **opener** / **notice**), carry_forward (bool), active |
 | `due_miss` | id, date, programme_id, due_rule_id, reason (didn't fit the breaks taken / programme missed / no valid recording / fault / player offline / carried forward to …) |
-| `allotment` | id, slot_start (UTC hour start), programme_id, deal_id, owed_since, origin (planned / recovered), state (open / played / missed / cancelled), play_id? |
+| `allotment` | id, slot_start (UTC hour start), programme_id, deal_id, waiting_since, origin (planned / recovered), state (open / played / missed / cancelled), play_id? |
 | `play` | id, player_id, player_seq, studio, programme_id, slot_start, **allotment_id?** (the planned spot it filled), recording_id, sha256, category_id, deal_id?, counted, **on_air** (false in test mode, 6.4), source (break / button / show_start), break_id?, started_at, ended_at, played_ms, duration_ms, completed, clock_offset_ms, prev_hash, hash |
 | `break` | id, player_id, programme_id, requested_ms, mode, built_at, started_at, items (JSON) |
 | `log_note` | play_id, note, by, at. The only way to correct the log (R51). |

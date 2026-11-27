@@ -1,4 +1,4 @@
-// Package plan turns deals and the programme grid into owed plays
+// Package plan turns deals and the programme grid into planned plays
 // ("allotments") per programme clock-hour, and re-plans as plays come in
 // so missed spots are made up later (design section 4).
 //

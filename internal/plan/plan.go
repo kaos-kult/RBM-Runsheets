@@ -260,14 +260,14 @@ func (p *planner) slotScore(d *model.Deal, s Slot, salt string) score {
 func (p *planner) newAllotment(d *model.Deal, s Slot, week clock.Date, origin string) *model.Allotment {
 	n := p.inSlot[s.Key()][d.ID]
 	a := &model.Allotment{
-		ID:        fmt.Sprintf("%s.%s.%d.%d", d.ID, s.Programme.ID, s.Start.Unix(), n+1),
-		Deal:      d.ID,
-		Programme: s.Programme.ID,
-		SlotStart: s.Start,
-		OwedSince: s.Start,
-		Week:      week,
-		Origin:    origin,
-		State:     "open",
+		ID:           fmt.Sprintf("%s.%s.%d.%d", d.ID, s.Programme.ID, s.Start.Unix(), n+1),
+		Deal:         d.ID,
+		Programme:    s.Programme.ID,
+		SlotStart:    s.Start,
+		WaitingSince: s.Start,
+		Week:         week,
+		Origin:       origin,
+		State:        "open",
 	}
 	p.all = append(p.all, a)
 	p.count(a, +1)
@@ -505,7 +505,7 @@ func (p *planner) whyNot(d *model.Deal, slots []Slot) string {
 }
 
 // recover places a make-up allotment for each missed one, inside its deadline
-// (design 4.4). Recovered spots keep the original owed-since time, so breaks
+// (design 4.4). Recovered spots keep the original waiting-since time, so breaks
 // play them before ordinary spots of the same obligation.
 func (p *planner) recover() {
 	p.index()
@@ -516,8 +516,8 @@ func (p *planner) recover() {
 		}
 	}
 	sort.Slice(missed, func(i, j int) bool {
-		if !missed[i].OwedSince.Equal(missed[j].OwedSince) {
-			return missed[i].OwedSince.Before(missed[j].OwedSince)
+		if !missed[i].WaitingSince.Equal(missed[j].WaitingSince) {
+			return missed[i].WaitingSince.Before(missed[j].WaitingSince)
 		}
 		return missed[i].ID < missed[j].ID
 	})
@@ -562,7 +562,7 @@ func (p *planner) recover() {
 			continue
 		}
 		r := p.newAllotment(d, *best, a.Week, "recovered")
-		r.OwedSince = a.OwedSince
+		r.WaitingSince = a.WaitingSince
 		r.Parent = a.ID
 		r.Deadline = deadline
 		a.Recovered = true

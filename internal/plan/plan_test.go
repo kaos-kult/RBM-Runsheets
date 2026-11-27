@@ -154,8 +154,8 @@ func TestMissedSpotsAreRecovered(t *testing.T) {
 		if m == nil {
 			t.Fatalf("recovery %s has no missed parent", a.ID)
 		}
-		if !a.OwedSince.Equal(m.OwedSince) || a.Week != m.Week {
-			t.Fatalf("recovery %s should keep the original owed time and week", a.ID)
+		if !a.WaitingSince.Equal(m.WaitingSince) || a.Week != m.Week {
+			t.Fatalf("recovery %s should keep the original waiting-since time and week", a.ID)
 		}
 		if !a.SlotStart.Before(a.Deadline) || a.Deadline.After(clock.NextHour(m.SlotStart).Add(48*time.Hour)) {
 			t.Fatalf("recovery %s outside its deadline", a.ID)

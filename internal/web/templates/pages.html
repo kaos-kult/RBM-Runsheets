@@ -199,7 +199,7 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 <p class="small"><a href="/plan?week={{dateIn $d.Week}}">← Plan</a></p>
 <h1>{{day $d.Hour}}, {{label $d.Hour}}</h1>
 <h2>Spots left</h2><table><tr><th>Sponsor</th><th>Programme</th><th>State</th><th>Waiting since</th><th>Why missed</th></tr>
-{{range $d.Rows}}<tr><td>{{.Sponsor}}</td><td>{{.Prog}}</td><td><span class="pill">{{.A.State}}</span>{{if eq .A.Origin "recovered"}} <span class="pill">make-up</span>{{end}}</td><td>{{local .A.OwedSince}}</td><td class="small">{{.A.Reason}}</td></tr>
+{{range $d.Rows}}<tr><td>{{.Sponsor}}</td><td>{{.Prog}}</td><td><span class="pill">{{.A.State}}</span>{{if eq .A.Origin "recovered"}} <span class="pill">make-up</span>{{end}}</td><td>{{local .A.WaitingSince}}</td><td class="small">{{.A.Reason}}</td></tr>
 {{else}}<tr><td colspan="5" class="muted">Nothing left in this hour.</td></tr>{{end}}</table>
 <h2>What played</h2><table><tr><th>Time</th><th>Studio</th><th>Item</th><th class="r">Seconds</th></tr>
 {{range $d.Records}}{{if .Play}}<tr><td>{{hm .Play.Started}}</td><td>{{.Play.Studio}}</td><td>{{with $d.St.Recording .Play.Recording}}{{.Title}}{{else}}{{.Play.Recording}}{{end}}{{if not .Play.OnAir}} <span class="pill test">test</span>{{end}}</td><td class="r">{{secs .Play.PlayedMS}}</td></tr>{{end}}{{end}}</table>

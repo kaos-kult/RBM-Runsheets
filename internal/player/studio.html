@@ -249,7 +249,7 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
         <line x1="145" y1="18" x2="145" y2="28"/><line x1="185" y1="26" x2="181" y2="35"/><line x1="224" y1="50" x2="217" y2="57"/></g>
       <g id="vuNeedle" style="transform-origin:145px 128px"><line x1="145" y1="128" x2="145" y2="22" stroke="#1a0d05" stroke-width="3" stroke-linecap="round"/></g>
       <circle cx="145" cy="128" r="9" fill="#2a1a0e"/></svg><div class="label">SPONSORSHIP</div></div>
-    <div class="status">This hour: <b id="meterText">0:00</b> of <span id="meterTarget">4:30</span><div id="owed" class="line"></div></div>
+    <div class="status">This hour: <b id="meterText">0:00</b> of <span id="meterTarget">4:30</span><div id="left" class="line"></div></div>
    </div>
    <div id="showstartLine" class="line late" style="display:none"></div>
    <div id="noticeLine" class="line" style="display:none"></div>
@@ -376,9 +376,9 @@ function render() {
   $('meterText').textContent = mmss(s.countedMs); $('meterTarget').textContent = mmss(s.targetMs);
   const frac = Math.min(1.08, s.countedMs / Math.max(1, s.targetMs));
   $('vuNeedle').style.transform = 'rotate(' + (-62 + 124 * frac / 1.08) + 'deg)';
-  const owed = $('owed');
-  owed.className = 'line ' + (s.owedLate ? 'late' : '');
-  owed.textContent = !s.onAir ? '' : s.owedCount ? (s.owedCount + ' sponsor' + (s.owedCount>1?'s':'') + ' left this hour (' + mmss(s.owedMs) + ')' + (s.owedLate ? ' – take a break soon' : '')) : 'Nothing left this hour – you’re all square.';
+  const left = $('left');
+  left.className = 'line ' + (s.leftLate ? 'late' : '');
+  left.textContent = !s.onAir ? '' : s.leftCount ? (s.leftCount + ' sponsor' + (s.leftCount>1?'s':'') + ' left this hour (' + mmss(s.leftMs) + ')' + (s.leftLate ? ' – take a break soon' : '')) : 'Nothing left this hour – you’re all square.';
   const ss = $('showstartLine');
   ss.style.display = s.showStartDue && !s.playing ? '' : 'none';
   if (s.showStartDue) { ss.replaceChildren(document.createTextNode((s.showStart.map(x=>x.title).join(' and ')) + ' not played yet'));
@@ -477,7 +477,7 @@ async function doPreview() {
   chips.append(...p.items.map(it => { const c = document.createElement('span'); c.className = 'chip k-' + it.kind.replace(/ /g, '-');
     const em = document.createElement('em'); em.textContent = it.kind; c.append(document.createTextNode(it.title), em); return c; }));
   el.appendChild(chips);
-  if (p.left && p.left.length) { const l=document.createElement('div'); l.textContent = 'Not in this break: ' + p.left.join('; '); el.appendChild(l); }
+  if (p.leftOut && p.leftOut.length) { const l=document.createElement('div'); l.textContent = 'Not in this break: ' + p.leftOut.join('; '); el.appendChild(l); }
 }
 function startBreak() { act('/start', {lengthMs: +$('slider').value}); sliderTouched = false; }
 $('slider').addEventListener('input', () => { sliderTouched = true; render(); schedulePreview(); });

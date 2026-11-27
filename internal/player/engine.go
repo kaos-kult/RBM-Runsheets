@@ -225,7 +225,7 @@ type view struct {
 	ownThisHr  bool
 	mode       model.PromoMode
 	counted    map[time.Time]int
-	owed       []breaks.Owed
+	leftToPlay []breaks.LeftToPlay
 	due        []breaks.Due
 	occKey     string
 }
@@ -334,7 +334,7 @@ func (e *Engine) view() (*view, error) {
 		for _, a := range e.bundle.Allotments {
 			if a.State == "open" && a.Programme == occ.Programme.ID && a.SlotStart.Equal(v.hour) && !filled[a.ID] {
 				if d := st.Deal(a.Deal); d != nil {
-					v.owed = append(v.owed, breaks.Owed{Allotment: a, Deal: d})
+					v.leftToPlay = append(v.leftToPlay, breaks.LeftToPlay{Allotment: a, Deal: d})
 				}
 			}
 		}
@@ -420,7 +420,7 @@ func (e *Engine) request(v *view, lengthMS int) breaks.Request {
 	for _, p := range v.plays {
 		uses[p.Recording]++
 	}
-	return breaks.Request{St: v.st, Start: v.now, LengthMS: lengthMS, Mode: v.mode, Day: v.occ.Day, Owed: v.owed,
+	return breaks.Request{St: v.st, Start: v.now, LengthMS: lengthMS, Mode: v.mode, Day: v.occ.Day, LeftToPlay: v.leftToPlay,
 		Uses: uses, CountedMS: v.counted, Due: v.due, FirstBreak: v.firstBreak, OwnIDs: e.ownIDs(v),
 		OwnIDThisHour: v.ownThisHr, Promos: e.promos(v)}
 }
@@ -589,7 +589,7 @@ func (e *Engine) Instant(recID string) error {
 	return e.play("button", []*Clip{c}, prog)
 }
 
-// Stop ends the break: it fades out, and everything unplayed stays owed (R5).
+// Stop ends the break: it fades out, and everything unplayed stays left to play (R5).
 // There is deliberately no skip: skipping a sponsor would use up limit
 // seconds without delivering the play.
 func (e *Engine) Stop() {

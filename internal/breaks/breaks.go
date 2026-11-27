@@ -1,4 +1,4 @@
-// Package breaks builds one break from what is owed this hour (design section 5).
+// Package breaks builds one break from what is left to play this hour (design section 5).
 // It is a pure function: the player, the simulator and the tests all call it.
 package breaks
 
@@ -36,8 +36,9 @@ type Item struct {
 	OffsetMS  int // expected start, from the start of the break
 }
 
-// Owed is an open allotment for the current slot.
-type Owed struct {
+// LeftToPlay is an open allotment for the current slot: sponsorship still
+// to play this hour.
+type LeftToPlay struct {
 	Allotment *model.Allotment
 	Deal      *model.Deal
 }
@@ -56,7 +57,7 @@ type Request struct {
 	LengthMS      int       // slider value; 0 = the default length
 	Mode          model.PromoMode
 	Day           clock.Date
-	Owed          []Owed
+	LeftToPlay    []LeftToPlay
 	Uses          map[string]int     // plays per recording, for rotation
 	CountedMS     map[time.Time]int  // counted ms already aired per clock hour (both studios)
 	Due           []Due              // pending show-start items, openers and notices
@@ -66,7 +67,7 @@ type Request struct {
 	Promos        []*model.Recording // promos for other programmes, best first, already filtered
 }
 
-// Leftover is something owed or due that didn't go in, and why.
+// Leftover is sponsorship left to play, or a due item, that didn't go in, and why.
 type Leftover struct {
 	Allotment string
 	Deal      string
@@ -87,7 +88,7 @@ type Result struct {
 	TotalMS     int
 	CountedMS   int
 	HourCounted map[time.Time]int // counted ms per clock hour after this break
-	Left        []Leftover
+	LeftOut     []Leftover
 	MinMS       int
 	DefaultMS   int
 }
@@ -119,7 +120,7 @@ func Build(r Request) Result {
 	for {
 		hc, ok := hourTotals(r, items, set.TargetCapMS)
 		if ok {
-			res := Result{Items: items, LengthMS: L, HourCounted: hc, Left: sel.left, MinMS: minMS, DefaultMS: defMS}
+			res := Result{Items: items, LengthMS: L, HourCounted: hc, LeftOut: sel.leftOut, MinMS: minMS, DefaultMS: defMS}
 			for _, it := range items {
 				res.TotalMS += it.Recording.DurationMS
 				if it.Counted {
@@ -128,14 +129,14 @@ func Build(r Request) Result {
 			}
 			return hardGuard(r, res)
 		}
-		items, sel.left = dropLastCounted(items, sel.left, ReasonLimit)
+		items, sel.leftOut = dropLastCounted(items, sel.leftOut, ReasonLimit)
 	}
 }
 
 type selection struct {
-	items []Item
-	left  []Leftover
-	total int
+	items   []Item
+	leftOut []Leftover
+	total   int
 }
 
 func selectItems(r Request, L int, promos bool) selection {
@@ -157,7 +158,7 @@ func selectItems(r Request, L int, promos bool) selection {
 	// 1. Show-start items and (in the first break) openers: always in, limit permitting.
 	for _, d := range r.Due {
 		if d.Recording == nil {
-			s.left = append(s.left, Leftover{Title: d.Rule.Item, Reason: ReasonNoAudio})
+			s.leftOut = append(s.leftOut, Leftover{Title: d.Rule.Item, Reason: ReasonNoAudio})
 			continue
 		}
 		g := GShowStart
@@ -169,20 +170,20 @@ func selectItems(r Request, L int, promos bool) selection {
 			continue
 		}
 		if overLimit(d.Recording) {
-			s.left = append(s.left, Leftover{Title: d.Recording.Title, Reason: ReasonLimit})
+			s.leftOut = append(s.leftOut, Leftover{Title: d.Recording.Title, Reason: ReasonLimit})
 			continue
 		}
 		add(Item{Group: g, Recording: d.Recording})
 	}
-	// 2. Owed sponsorship: obligation first, then most overdue.
-	owed := append([]Owed(nil), r.Owed...)
-	sort.SliceStable(owed, func(i, j int) bool {
-		a, b := owed[i], owed[j]
+	// 2. Sponsorship left to play: obligation first, then longest waiting.
+	left := append([]LeftToPlay(nil), r.LeftToPlay...)
+	sort.SliceStable(left, func(i, j int) bool {
+		a, b := left[i], left[j]
 		if a.Deal.Obligation.Rank() != b.Deal.Obligation.Rank() {
 			return a.Deal.Obligation.Rank() < b.Deal.Obligation.Rank()
 		}
-		if !a.Allotment.OwedSince.Equal(b.Allotment.OwedSince) {
-			return a.Allotment.OwedSince.Before(b.Allotment.OwedSince)
+		if !a.Allotment.WaitingSince.Equal(b.Allotment.WaitingSince) {
+			return a.Allotment.WaitingSince.Before(b.Allotment.WaitingSince)
 		}
 		return a.Allotment.ID < b.Allotment.ID
 	})
@@ -190,23 +191,23 @@ func selectItems(r Request, L int, promos bool) selection {
 	for k, v := range r.Uses {
 		uses[k] = v
 	}
-	for _, o := range owed {
+	for _, o := range left {
 		rec := pickRecording(r.St, o.Deal, r.Day, uses)
 		lo := Leftover{Allotment: o.Allotment.ID, Deal: o.Deal.ID}
 		if rec == nil {
 			lo.Reason = ReasonNoAudio
-			s.left = append(s.left, lo)
+			s.leftOut = append(s.leftOut, lo)
 			continue
 		}
 		lo.Title = rec.Title
 		if overLimit(rec) {
 			lo.Reason = ReasonLimit
-			s.left = append(s.left, lo)
+			s.leftOut = append(s.leftOut, lo)
 			continue
 		}
 		if s.total+rec.DurationMS > L {
 			lo.Reason = ReasonLength
-			s.left = append(s.left, lo)
+			s.leftOut = append(s.leftOut, lo)
 			continue
 		}
 		uses[rec.ID]++
@@ -218,11 +219,11 @@ func selectItems(r Request, L int, promos bool) selection {
 			continue
 		}
 		if overLimit(d.Recording) {
-			s.left = append(s.left, Leftover{Title: d.Recording.Title, Reason: ReasonLimit})
+			s.leftOut = append(s.leftOut, Leftover{Title: d.Recording.Title, Reason: ReasonLimit})
 			continue
 		}
 		if s.total+d.Recording.DurationMS > L {
-			s.left = append(s.left, Leftover{Title: d.Recording.Title, Reason: ReasonLength})
+			s.leftOut = append(s.leftOut, Leftover{Title: d.Recording.Title, Reason: ReasonLength})
 			continue
 		}
 		add(Item{Group: GNotice, Recording: d.Recording})
@@ -380,21 +381,21 @@ func hourTotals(r Request, items []Item, capMS int) (map[time.Time]int, bool) {
 	return out, true
 }
 
-func dropLastCounted(items []Item, left []Leftover, reason string) ([]Item, []Leftover) {
+func dropLastCounted(items []Item, leftOut []Leftover, reason string) ([]Item, []Leftover) {
 	for i := len(items) - 1; i >= 0; i-- {
 		if items[i].Counted {
 			it := items[i]
-			left = append(left, Leftover{Allotment: it.Allotment, Deal: it.Deal, Title: it.Recording.Title, Reason: reason})
+			leftOut = append(leftOut, Leftover{Allotment: it.Allotment, Deal: it.Deal, Title: it.Recording.Title, Reason: reason})
 			items = append(items[:i:i], items[i+1:]...)
 			off := 0
 			for j := range items {
 				items[j].OffsetMS = off
 				off += items[j].Recording.DurationMS
 			}
-			return items, left
+			return items, leftOut
 		}
 	}
-	return items, left
+	return items, leftOut
 }
 
 // hardGuard is the independent check against the legal limit (R29). It does
@@ -406,7 +407,7 @@ func hardGuard(r Request, res Result) Result {
 			res.HourCounted = hc
 			return res
 		}
-		res.Items, res.Left = dropLastCounted(res.Items, res.Left, ReasonLimit)
+		res.Items, res.LeftOut = dropLastCounted(res.Items, res.LeftOut, ReasonLimit)
 		res.TotalMS, res.CountedMS = 0, 0
 		for _, it := range res.Items {
 			res.TotalMS += it.Recording.DurationMS

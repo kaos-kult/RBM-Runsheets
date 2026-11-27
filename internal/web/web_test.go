@@ -134,14 +134,15 @@ func TestEveryPageRenders(t *testing.T) {
 		"/users":                      "Sam",
 	} {
 		code, body := s.get(path)
-		if code != 200 || !strings.Contains(body, want) || strings.Contains(body, "page error") {
+		// A template error part-way through still sends 200, so also require the page's end.
+		if code != 200 || !strings.Contains(body, want) || strings.Contains(body, "page error") || !strings.Contains(body, "</html>") {
 			t.Errorf("%s: status %d, want %q in page\n%.300s", path, code, want, body)
 		}
 	}
 	// A plan hour with spots left.
 	h := clock.At(clock.D(2026, time.December, 3), 8*60).Unix()
-	if code, body := s.get("/plan/hour?t=" + strconv.FormatInt(h, 10)); code != 200 || !strings.Contains(body, "Spots left") {
-		t.Errorf("plan hour: %d", code)
+	if code, body := s.get("/plan/hour?t=" + strconv.FormatInt(h, 10)); code != 200 || !strings.Contains(body, "Spots left") || !strings.Contains(body, "</html>") || !strings.Contains(body, "make-up") && !strings.Contains(body, "open") {
+		t.Errorf("plan hour: %d\n%.300s", code, body[max(0, len(body)-300):])
 	}
 }
 

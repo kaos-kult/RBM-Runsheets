@@ -31,8 +31,8 @@ func rec(id, group string, kind model.Kind, ms int) *model.Recording {
 
 var day = clock.D(2026, time.November, 30) // a Monday
 
-func owed(st *model.Station, id, dealID string, since time.Time) Owed {
-	return Owed{Allotment: &model.Allotment{ID: id, Deal: dealID, OwedSince: since}, Deal: st.Deal(dealID)}
+func leftToPlay(st *model.Station, id, dealID string, since time.Time) LeftToPlay {
+	return LeftToPlay{Allotment: &model.Allotment{ID: id, Deal: dealID, WaitingSince: since}, Deal: st.Deal(dealID)}
 }
 
 func TestContractedBeforeRecoveredFiller(t *testing.T) {
@@ -41,9 +41,9 @@ func TestContractedBeforeRecoveredFiller(t *testing.T) {
 		[]*model.Recording{rec("c1", "C", model.KindSponsorship, 60_000), rec("f1", "F", model.KindSponsorship, 60_000)}, nil)
 	start := clock.At(day, 9*60+10)
 	r := Build(Request{St: st, Start: start, Day: day, LengthMS: 60_000, Mode: model.Manual,
-		Owed: []Owed{
-			owed(st, "f-recovered", "F", start.Add(-30*time.Hour)), // much older, but Filler
-			owed(st, "c-now", "C", start),
+		LeftToPlay: []LeftToPlay{
+			leftToPlay(st, "f-recovered", "F", start.Add(-30*time.Hour)), // much older, but Filler
+			leftToPlay(st, "c-now", "C", start),
 		}})
 	if len(r.Items) != 1 || r.Items[0].Allotment != "c-now" {
 		t.Fatalf("want only the Contracted spot, got %+v", r.Items)
@@ -57,8 +57,8 @@ func TestHourLimitAndCrossing(t *testing.T) {
 	start := clock.At(day, 9*60+59).Add(20 * time.Second)
 	h9, h10 := clock.HourStart(start), clock.NextHour(clock.HourStart(start))
 	r := Build(Request{St: st, Start: start, Day: day, LengthMS: 300_000, Mode: model.Manual,
-		CountedMS: map[time.Time]int{h9: 240_000, h10: 250_000},
-		Owed:      []Owed{owed(st, "a1", "A", start), owed(st, "b1", "B", start)}})
+		CountedMS:  map[time.Time]int{h9: 240_000, h10: 250_000},
+		LeftToPlay: []LeftToPlay{leftToPlay(st, "a1", "A", start), leftToPlay(st, "b1", "B", start)}})
 	// Spot a: 40 s in 9am (280 > 270), so it can't go in at all under the target.
 	for h, v := range r.HourCounted {
 		if v > st.Settings.TargetCapMS && v != map[time.Time]int{h9: 240_000, h10: 250_000}[h] {
@@ -76,8 +76,8 @@ func TestCrossingSplitsSeconds(t *testing.T) {
 	start := clock.At(day, 9*60+59).Add(30 * time.Second) // 30 s before 10am
 	h9, h10 := clock.HourStart(start), clock.NextHour(clock.HourStart(start))
 	r := Build(Request{St: st, Start: start, Day: day, LengthMS: 60_000, Mode: model.Manual,
-		CountedMS: map[time.Time]int{h9: 100_000, h10: 0},
-		Owed:      []Owed{owed(st, "a1", "A", start)}})
+		CountedMS:  map[time.Time]int{h9: 100_000, h10: 0},
+		LeftToPlay: []LeftToPlay{leftToPlay(st, "a1", "A", start)}})
 	if r.HourCounted[h9] != 130_000 || r.HourCounted[h10] != 30_000 {
 		t.Fatalf("want 130 s / 30 s split, got %d / %d", r.HourCounted[h9], r.HourCounted[h10])
 	}
@@ -96,7 +96,7 @@ func TestShowStartAndOpenersAlwaysIn(t *testing.T) {
 	start := clock.At(day, 9*60+5)
 	due := Pending(st, RulesFor(st, st.Programme("P1"), nil), 1, day, map[string]bool{})
 	r := Build(Request{St: st, Start: start, Day: day, LengthMS: 30_000, Mode: model.Manual, FirstBreak: true,
-		Due: due, Owed: []Owed{owed(st, "a1", "A", start)}})
+		Due: due, LeftToPlay: []LeftToPlay{leftToPlay(st, "a1", "A", start)}})
 	if r.MinMS != 32_000 || r.LengthMS != 32_000 {
 		t.Fatalf("min length should rise to the openers (32 s), got min %d length %d", r.MinMS, r.LengthMS)
 	}
@@ -104,13 +104,13 @@ func TestShowStartAndOpenersAlwaysIn(t *testing.T) {
 		t.Fatalf("want content warning then acknowledgement, got %+v", r.Items)
 	}
 	var cnbLeft bool
-	for _, l := range r.Left {
+	for _, l := range r.LeftOut {
 		cnbLeft = cnbLeft || (l.Title == "cnb" && l.Reason == ReasonLength)
 	}
 	if !cnbLeft {
-		t.Fatalf("CNB should be reported as not fitting: %+v", r.Left)
+		t.Fatalf("CNB should be reported as not fitting: %+v", r.LeftOut)
 	}
-	// Default length includes everything owed and due.
+	// Default length includes everything left to play and due.
 	if r.DefaultMS != 20_000+12_000+125_000+40_000 {
 		t.Fatalf("default length %d", r.DefaultMS)
 	}
@@ -129,9 +129,9 @@ func TestOrderAndPromos(t *testing.T) {
 	start := clock.At(day, 9*60+20)
 	due := Pending(st, RulesFor(st, st.Programme("P1"), nil), 1, day, map[string]bool{})
 	req := Request{St: st, Start: start, Day: day, LengthMS: 240_000, Mode: model.Automatic, Due: due,
-		OwnIDs: []*model.Recording{st.Recording("own")},
-		Promos: []*model.Recording{st.Recording("p1"), st.Recording("p2"), st.Recording("p3")},
-		Owed:   []Owed{owed(st, "a1", "A", start), owed(st, "b1", "B", start), owed(st, "c1", "C", start)}}
+		OwnIDs:     []*model.Recording{st.Recording("own")},
+		Promos:     []*model.Recording{st.Recording("p1"), st.Recording("p2"), st.Recording("p3")},
+		LeftToPlay: []LeftToPlay{leftToPlay(st, "a1", "A", start), leftToPlay(st, "b1", "B", start), leftToPlay(st, "c1", "C", start)}}
 	r := Build(req)
 	var groups []Group
 	var spDeals []string
@@ -198,10 +198,10 @@ func TestRandomInvariants(t *testing.T) {
 		start := clock.At(day, 9*60).Add(time.Duration(secs) * time.Second)
 		h := clock.HourStart(start)
 		counted := map[time.Time]int{h: rng.Intn(320_000), clock.NextHour(h): rng.Intn(320_000)}
-		var ow []Owed
+		var ow []LeftToPlay
 		for i := 0; i < rng.Intn(15); i++ {
 			d := deals[rng.Intn(len(deals))]
-			ow = append(ow, owed(st, fmt.Sprintf("a%d", i), d.ID, start.Add(-time.Duration(rng.Intn(100))*time.Hour)))
+			ow = append(ow, leftToPlay(st, fmt.Sprintf("a%d", i), d.ID, start.Add(-time.Duration(rng.Intn(100))*time.Hour)))
 		}
 		var promos []*model.Recording
 		for _, r := range recs {
@@ -209,7 +209,7 @@ func TestRandomInvariants(t *testing.T) {
 				promos = append(promos, r)
 			}
 		}
-		req := Request{St: st, Start: start, Day: day, LengthMS: rng.Intn(700_000), Owed: ow, CountedMS: counted,
+		req := Request{St: st, Start: start, Day: day, LengthMS: rng.Intn(700_000), LeftToPlay: ow, CountedMS: counted,
 			Mode: []model.PromoMode{model.Automatic, model.Manual}[rng.Intn(2)], Promos: promos}
 		r := Build(req)
 		added := map[time.Time]bool{}
@@ -242,7 +242,7 @@ func TestRandomInvariants(t *testing.T) {
 		if len(added) > 1 {
 			crossing++
 		}
-		for _, l := range r.Left {
+		for _, l := range r.LeftOut {
 			if l.Reason == ReasonLimit {
 				dropped++
 				break

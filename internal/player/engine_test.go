@@ -113,8 +113,8 @@ func newRig(t *testing.T, speed float64) *rig {
 	r.st = st
 	h := clock.HourStart(r.clk.now())
 	r.open = []*model.Allotment{
-		{ID: "a-pies", Deal: "D1", Programme: "LATE", SlotStart: h, OwedSince: h, State: "open"},
-		{ID: "a-coffee", Deal: "D2", Programme: "LATE", SlotStart: h, OwedSince: h, State: "open"},
+		{ID: "a-pies", Deal: "D1", Programme: "LATE", SlotStart: h, WaitingSince: h, State: "open"},
+		{ID: "a-coffee", Deal: "D2", Programme: "LATE", SlotStart: h, WaitingSince: h, State: "open"},
 	}
 	eng, err := New(Config{ID: "studio-A", Studio: "A", Version: "test", Store: ps, AudioDir: audioDir, Out: r.out,
 		Now: r.clk.now, Log: log.New(io.Discard, "", 0)})
@@ -156,8 +156,8 @@ func (r *rig) plays() []model.Play {
 func TestBreakPlaysLogsAndCrossesOff(t *testing.T) {
 	r := newRig(t, 0)
 	s := r.eng.State()
-	if !s.OnAir || s.Programme != "Late Show" || s.OwedCount != 2 {
-		t.Fatalf("screen should show the Late Show with 2 owed: %+v", s)
+	if !s.OnAir || s.Programme != "Late Show" || s.LeftCount != 2 {
+		t.Fatalf("screen should show the Late Show with 2 left: %+v", s)
 	}
 	if s.Card == nil || len(s.Card.ShowStart) != 1 || len(s.Card.Openers) != 1 {
 		t.Fatalf("start-of-show card should offer the content warning and the carried-forward Acknowledgement: %+v", s.Card)
@@ -177,11 +177,11 @@ func TestBreakPlaysLogsAndCrossesOff(t *testing.T) {
 		}
 	}
 	if got["PIES"].Allotment != "a-pies" || !got["PIES"].Counted {
-		t.Fatalf("the sponsor play must record its owed spot and count: %+v", got["PIES"])
+		t.Fatalf("the sponsor play must record its planned spot and count: %+v", got["PIES"])
 	}
-	// The plan bundle hasn't changed, but the owed spots are crossed off at once.
-	if s := r.eng.State(); s.OwedCount != 0 || s.CountedMS != 4500 {
-		t.Fatalf("after the break nothing should be owed and 4.5 s counted: owed %d, counted %d", s.OwedCount, s.CountedMS)
+	// The plan bundle hasn't changed, but the spots left are crossed off at once.
+	if s := r.eng.State(); s.LeftCount != 0 || s.CountedMS != 4500 {
+		t.Fatalf("after the break nothing should be left and 4.5 s counted: left %d, counted %d", s.LeftCount, s.CountedMS)
 	}
 	if res, _ := r.eng.Preview(0); len(res.Items) > 0 {
 		for _, it := range res.Items {
@@ -214,8 +214,8 @@ func TestTestModeCountsNothing(t *testing.T) {
 			t.Fatalf("test mode play logged as on air: %+v", p)
 		}
 	}
-	if s := r.eng.State(); s.OwedCount != 2 || s.CountedMS != 0 {
-		t.Fatalf("test plays must not fill owed spots or use the limit: %+v", s)
+	if s := r.eng.State(); s.LeftCount != 2 || s.CountedMS != 0 {
+		t.Fatalf("test plays must not fill planned spots or use the limit: %+v", s)
 	}
 }
 
@@ -248,8 +248,8 @@ func TestSafetyButtonDuringBreakAndStop(t *testing.T) {
 			t.Fatalf("nothing after Stop may play: %+v", p)
 		}
 	}
-	if s := r.eng.State(); s.OwedCount != 2 {
-		t.Fatalf("sponsors not played stay owed: %d", s.OwedCount)
+	if s := r.eng.State(); s.LeftCount != 2 {
+		t.Fatalf("sponsors not played stay left to play: %d", s.LeftCount)
 	}
 }
 

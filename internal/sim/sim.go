@@ -259,10 +259,10 @@ func (w *world) buildBreak(o plan.Occurrence, hour time.Time, hourIdx int, at ti
 			filled[p.Allotment] = true
 		}
 	}
-	var owed []breaks.Owed
+	var left []breaks.LeftToPlay
 	for _, a := range w.allot {
 		if a.State == "open" && a.Programme == o.Programme.ID && a.SlotStart.Equal(hour) && !filled[a.ID] {
-			owed = append(owed, breaks.Owed{Allotment: a, Deal: w.st.Deal(a.Deal)})
+			left = append(left, breaks.LeftToPlay{Allotment: a, Deal: w.st.Deal(a.Deal)})
 		}
 	}
 	counted := map[time.Time]int{}
@@ -293,11 +293,11 @@ func (w *world) buildBreak(o plan.Occurrence, hour time.Time, hourIdx int, at ti
 		pw[id] = m[week]
 	}
 	promos := breaks.ChoosePromos(w.st, o.Programme, at, breaks.PromoHistory{LastPlayed: w.lastPlay, PlaysWeek: pw, NextAiring: next})
-	req := breaks.Request{St: w.st, Start: at, Mode: o.Programme.PromoMode, Day: o.Day, Owed: owed, Uses: w.uses,
+	req := breaks.Request{St: w.st, Start: at, Mode: o.Programme.PromoMode, Day: o.Day, LeftToPlay: left, Uses: w.uses,
 		CountedMS: counted, Due: breaks.Pending(w.st, rules, hourIdx, o.Day, played), FirstBreak: first,
 		OwnIDs: own, OwnIDThisHour: ownThisHour, Promos: promos}
 	if !o.Sponsorship {
-		req.Owed = nil
+		req.LeftToPlay = nil
 	}
 	def := breaks.Build(req)
 	switch r := w.rng.Float64(); {

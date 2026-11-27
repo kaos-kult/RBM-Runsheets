@@ -37,9 +37,9 @@ type State struct {
 	PromoMode    string     `json:"promoMode"`
 	CountedMS    int        `json:"countedMs"`
 	TargetMS     int        `json:"targetMs"`
-	OwedCount    int        `json:"owedCount"`
-	OwedMS       int        `json:"owedMs"`
-	OwedLate     bool       `json:"owedLate"`
+	LeftCount    int        `json:"leftCount"`
+	LeftMS       int        `json:"leftMs"`
+	LeftLate     bool       `json:"leftLate"`
 	Notices      []ItemView `json:"notices"`
 	NoticeLate   bool       `json:"noticeLate"`
 	ShowStart    []ItemView `json:"showStart"`
@@ -190,18 +190,18 @@ func (e *Engine) State() State {
 	req := e.request(v, 0)
 	def := breaks.Build(req)
 	s.SliderMin, s.SliderMax, s.SliderDef = def.MinMS, set.SliderMaxMS, def.DefaultMS
-	// What's owed this hour, as the presenter sees it.
-	for _, o := range v.owed {
-		s.OwedCount++
+	// What's left to play this hour, as the presenter sees it.
+	for _, o := range v.leftToPlay {
+		s.LeftCount++
 		best := 0
 		for _, r := range st.Group(o.Deal.ID) {
 			if r.Usable(v.occ.Day) && r.DurationMS > best {
 				best = r.DurationMS
 			}
 		}
-		s.OwedMS += best
+		s.LeftMS += best
 	}
-	s.OwedLate = s.OwedCount > 0 && v.now.Sub(v.hour) > 45*time.Minute
+	s.LeftLate = s.LeftCount > 0 && v.now.Sub(v.hour) > 45*time.Minute
 	tookBreak := !v.firstBreak
 	for _, d := range v.due {
 		if d.Recording == nil {
@@ -282,13 +282,13 @@ func (e *Engine) Handler() http.Handler {
 		if err != nil {
 			return nil, err
 		}
-		left := []string{}
-		for _, l := range res.Left {
+		leftOut := []string{}
+		for _, l := range res.LeftOut {
 			if l.Title != "" {
-				left = append(left, l.Title+": "+l.Reason)
+				leftOut = append(leftOut, l.Title+": "+l.Reason)
 			}
 		}
-		return map[string]any{"items": PreviewView(res), "totalMs": res.TotalMS, "countedMs": res.CountedMS, "left": left}, nil
+		return map[string]any{"items": PreviewView(res), "totalMs": res.TotalMS, "countedMs": res.CountedMS, "leftOut": leftOut}, nil
 	})
 	post("/start", func(r *http.Request) (any, error) {
 		body, err := read(r)

@@ -148,7 +148,7 @@ func TestFullCycle(t *testing.T) {
 			t.Fatalf("audio %s not on the player", sha)
 		}
 	}
-	// Studio A plays the owed spot and acknowledges the show.
+	// Studio A plays the planned spot and acknowledges the show.
 	start := r.now.Add(time.Minute)
 	A.store.Append(model.LogRecord{Type: "event", At: r.now, Event: &model.Event{Kind: "show_ack", Programme: "MON-0900"}})
 	A.store.Append(model.LogRecord{Type: "play", At: start, Play: &model.Play{Studio: "A", Programme: "MON-0900",

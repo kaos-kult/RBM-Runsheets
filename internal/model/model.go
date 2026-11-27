@@ -390,20 +390,20 @@ func MatchesProgramme(p *Programme, names []string) bool {
 	return false
 }
 
-// Allotment is one owed play of a deal in one programme clock-hour (design 2).
+// Allotment is one planned play of a deal in one programme clock-hour (design 2).
 type Allotment struct {
-	ID        string     `json:"id"`
-	Deal      string     `json:"deal"`
-	Programme string     `json:"programme"`
-	SlotStart time.Time  `json:"slotStart"`
-	OwedSince time.Time  `json:"owedSince"`
-	Week      clock.Date `json:"week"`     // broadcast week the play belongs to
-	Origin    string     `json:"origin"`   // planned / recovered
-	Parent    string     `json:"parent"`   // the missed allotment a recovery replaces
-	Deadline  time.Time  `json:"deadline"` // recoveries must play before this
-	State     string     `json:"state"`    // open / played / missed
-	Reason    string     `json:"reason"`   // why missed
-	Recovered bool       `json:"recovered"`
+	ID           string     `json:"id"`
+	Deal         string     `json:"deal"`
+	Programme    string     `json:"programme"`
+	SlotStart    time.Time  `json:"slotStart"`
+	WaitingSince time.Time  `json:"waitingSince"`
+	Week         clock.Date `json:"week"`     // broadcast week the play belongs to
+	Origin       string     `json:"origin"`   // planned / recovered
+	Parent       string     `json:"parent"`   // the missed allotment a recovery replaces
+	Deadline     time.Time  `json:"deadline"` // recoveries must play before this
+	State        string     `json:"state"`    // open / played / missed
+	Reason       string     `json:"reason"`   // why missed
+	Recovered    bool       `json:"recovered"`
 }
 
 // Play is one item that went to air (or was attempted), as logged by a player.
