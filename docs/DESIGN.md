@@ -335,7 +335,7 @@ The "left this hour" line turns amber in the last 15 minutes of the hour (settin
 │                               [ STOP BREAK ]                                     │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
-- **Last 10 seconds:** the countdown turns amber, grows, and shows "Mic soon" under the number.
+- **Last 10 seconds:** the countdown changes colour and shows "STAND BY – BACK TO YOU". It doesn't say "mic", because the presenter may go to music or another source.
 - **No skip button** (R5): skipping a sponsor would use up limit seconds without delivering the play.
 - **Stopping:** fades out over 50 ms to avoid a click. Everything unplayed stays on the list to play.
 
@@ -353,10 +353,11 @@ The "left this hour" line turns amber in the last 15 minutes of the hour (settin
 **Look (decided): a vintage valve radio.** Chosen from two clickable previews (valve radio and cassette deck, kept in `design-previews/`).
 - **Base:** a walnut cabinet. The screen is laid out at 1280×1024 and scaled to fit the window, so nothing scrolls except a button panel with more buttons than fit.
 - **Top:** a glowing amber tuning dial with the needle on 89.1, carrying the programme name and hour and the mode sentence beside a lit "magic eye" lamp. **In Manual the whole dial glows cool blue** and the lamp turns blue, so the mode shows from across the room; the word AUTOMATIC or MANUAL is always printed too. A brass plate holds the station badge, the Automatic/Manual lever, Report a problem and the studio/sync line.
-- **Left column:** a needle VU meter for sponsorship this hour (red zone near the target) with the "left this hour" line; the show-start and notice lines; then the break panel: length, a brass fader with an ivory knob, the preview chips (each labelled in words), and START BREAK as a cream Bakelite key with a warm valve glowing on it.
+- **Left column:** a needle VU meter for sponsorship this hour (red zone near the target) with the "left this hour" line; the show-start and notice lines; then the break panel: the length and a brass fader with an ivory knob on one row, the "Will play" list, and START BREAK as a cream Bakelite key with a warm valve glowing on it.
+- **"Will play" list:** a two-column numbered list in on-air order, each item with its kind in words (sponsor, notice, promo…) as well as a coloured edge, then anything not in this break and why. It has most of the column's height, and fits a typical break of a dozen items. A longer list scrolls and shows "▼ more – scroll the list", so an item is never silently hidden.
 - **Right column:** cream Bakelite buttons in three brass-edged panels: your show IDs, station IDs, promos.
 - **Bottom:** the Play now / Play next row, amber buttons with fire bans in red.
-- **During a break:** covers both columns but not the top bar or the Play next row. An "ON THE AIR" sign over a large lit dial with the countdown and a draining ring, now playing on the left, next and STOP BREAK on the right, and "… then it's back to you" underneath. In the last 10 seconds the dial turns red-hot and "STAND BY – MIC SOON" blinks once a second.
+- **During a break:** covers both columns but not the top bar or the Play next row. An "ON THE AIR" sign over a large lit dial with the countdown and a draining ring, now playing on the left, next and STOP BREAK on the right, and "… then it's back to you" underneath. In the last 10 seconds the dial turns red-hot and "STAND BY – BACK TO YOU" blinks once a second.
 - **Other states:** a shower of warm sparks when a break ends; hazard tape for test mode; a bulb-lit card ("Lights up on …!") at the start of a show. Playful touches stay out of warnings, the mode sentence, errors and limits, which stay plain.
 - **Guardrails, kept throughout:**
   - colour is never the only signal;
