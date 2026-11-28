@@ -131,6 +131,11 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
 .chip .t { flex:1; min-width:0; overflow-wrap:anywhere; }
 .chip em { flex:none; font-style:normal; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--brass-hi); }
 .k-sponsor { border-left-color:var(--glow); } .k-notice { border-left-style:dashed; }
+#preview .out { margin-top:8px; font-size:17px; }
+/* shown only while the list runs past its space (set by moreHint) */
+#more { display:none; position:absolute; left:0; right:0; bottom:0; padding:14px 0 2px; text-align:center; font:700 15px var(--sans); color:var(--glow);
+  background:linear-gradient(180deg, transparent, #1c0f06 60%); pointer-events:none; }
+#previewWrap.more #more { display:block; }
 #start { flex:none; position:relative; width:100%; height:88px; margin-bottom:8px; border-radius:22px; border:none;
   font:800 40px var(--serif); letter-spacing:.06em; color:var(--ink);
   background:linear-gradient(180deg, #fffdf4, var(--ivory) 50%, var(--ivory-lo));
@@ -315,7 +320,7 @@ $('ringfg').style.strokeDasharray = RING;
 // Lay out at 1280x1024 and scale to the window.
 function fit() { const s = Math.min(innerWidth / 1280, innerHeight / 1024);
   $('stage').style.transform = 'translate(-50%,-50%) scale(' + s + ')'; }
-addEventListener('resize', fit); fit();
+addEventListener('resize', () => { fit(); moreHint(); }); fit();
 
 async function post(path, body) {
   const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json','X-RBM-Studio':'1'}, body:JSON.stringify(body||{})});
@@ -434,6 +439,7 @@ function render() {
     hide('breakbox');
   }
   wasPlaying = !!s.playing;
+  moreHint(); // the list's space changes when the break screen closes or a line appears
   // Start-of-show card (never during a break)
   if (s.card && !s.playing) {
     const c = s.card; show('cardbox');
