@@ -72,10 +72,15 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
 .ident { position:relative; display:flex; flex-direction:column; gap:7px; padding:8px 14px; }
 .ident .badge { font:700 16px var(--serif); text-align:center; padding:0 14px; white-space:nowrap; }
 .ident .badge b { font-size:22px; letter-spacing:.04em; margin-left:6px; }
-.lever { display:flex; border-radius:12px; overflow:hidden; box-shadow:inset 0 2px 6px rgba(0,0,0,.6); background:#21120a; }
-.lever button { flex:1; font:700 19px var(--sans); min-height:52px; padding:8px 4px; border:none; color:var(--ivory-lo); background:transparent; letter-spacing:.06em; }
-.lever button.on { color:var(--ink); background:linear-gradient(180deg, var(--ivory), var(--ivory-lo)); box-shadow:inset 0 -3px 0 rgba(0,0,0,.25); }
-.lever button.on::before { content:"\25CF  "; color:var(--eye-deep); }
+/* The current mode is the key that's pressed in and lit (green Automatic, blue Manual);
+   the other is a raised ivory key you can press. */
+.lever { display:flex; gap:6px; padding:4px; border-radius:12px; box-shadow:inset 0 2px 6px rgba(0,0,0,.6); background:#21120a; }
+.lever button { flex:1; font:700 18px var(--sans); min-height:52px; padding:6px 4px; border:none; border-radius:9px; letter-spacing:.06em;
+  color:var(--ink); background:linear-gradient(180deg, #fffdf4, var(--ivory) 55%, var(--ivory-lo)); box-shadow:0 3px 0 #7a6440, 0 4px 8px rgba(0,0,0,.4); }
+.lever button:hover:not(:disabled):not(.on) { filter:brightness(1.06); }
+.lever button.on { cursor:default; color:var(--eye); text-shadow:0 0 8px var(--eye);
+  background:#120903; box-shadow:inset 0 3px 8px #000, inset 0 0 0 2px var(--eye-deep); transform:translateY(2px); }
+.lever button.on::before { content:"\25CF  "; color:var(--eye); }
 #problemBtn { font:700 18px var(--sans); min-height:44px; border-radius:10px; border:2px solid #4a3208; color:#2a1003;
   background:linear-gradient(180deg, #fff6d8, #e8d29a); box-shadow:0 3px 0 #7a5c12; }
 #foot { font:600 13px/1.1 var(--sans); text-align:center; color:#3b2405; min-height:14px; }
