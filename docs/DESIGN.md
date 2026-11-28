@@ -386,7 +386,7 @@ The layout works on 1280×1024 and larger. It also works by touch, in case a kio
 
 ### 6.4 Test mode (off air)
 Each player has a **mode**, *On air* or *Test*. You set it on the Players page (admin only), and it reaches the player on the next sync.
-- **On screen:** test mode shows a wide striped band and the words "TEST MODE – nothing played here counts or goes in reports", so it can't be mistaken for a live studio.
+- **On screen:** test mode shows a wide striped band and the words "TEST MODE – nothing played here counts or goes in reports", so it can't be mistaken for a live studio. The numbers say it too, because the same sponsors are offered again and again: the meter reads "· on-air plays only" and the "left this hour" line ends "– test plays don't reduce this".
 - **In the log:** plays are recorded with `on_air = false`. They fill no allotments, use no hour capacity, and are left out of sponsor reports, the compliance view and the weekly report. They are still kept, so tests can be checked.
 - **Uses:**
   - stage 3 off-air testing and the soak test (section 20);
