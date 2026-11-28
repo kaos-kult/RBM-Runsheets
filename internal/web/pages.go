@@ -551,7 +551,36 @@ func (a *App) programmes(w http.ResponseWriter, r *http.Request, u User) {
 		}
 	}
 	a.renderTitled(w, "programmes", "Programmes", map[string]any{"Programmes": progs, "Changes": changes, "Names": names,
-		"Rules": ids, "Today": today, "Msg": r.URL.Query().Get("msg")}, &u)
+		"Rules": ids, "Today": today, "Msg": r.URL.Query().Get("msg"), "Guide": a.S.GuideState()}, &u)
+}
+
+// guideCheck reads the website's program guide now (design 4.7).
+func (a *App) guideCheck(w http.ResponseWriter, r *http.Request, u User) {
+	res, err := a.S.SyncGuide(r.Context(), false)
+	switch {
+	case err != nil:
+		back(w, r, "/programmes", "Couldn't read the website's program guide: "+err.Error())
+	case a.S.GuideState().Held != nil:
+		back(w, r, "/programmes", "The website's guide was read. Its changes are waiting for you below.")
+	case len(res.Changes) == 0:
+		back(w, r, "/programmes", "The website's guide was read. Nothing has changed.")
+	default:
+		back(w, r, "/programmes", fmt.Sprintf("The website's guide was read and %d change(s) applied.", len(res.Changes)))
+	}
+}
+
+func (a *App) guideApply(w http.ResponseWriter, r *http.Request, u User) {
+	res, err := a.S.ApplyHeldGuide()
+	if err != nil {
+		back(w, r, "/programmes", err.Error())
+		return
+	}
+	back(w, r, "/programmes", fmt.Sprintf("Applied %d change(s) from the website. The plan has been updated.", len(res.Changes)))
+}
+
+func (a *App) guideIgnore(w http.ResponseWriter, r *http.Request, u User) {
+	a.S.IgnoreHeldGuide()
+	back(w, r, "/programmes", "Ignored for now. The next hourly check looks again, so fix the website if it's wrong.")
 }
 
 func (a *App) programmeForm(w http.ResponseWriter, r *http.Request, u User) {
@@ -612,10 +641,13 @@ func (a *App) programmeSave(w http.ResponseWriter, r *http.Request, u User) {
 		http.NotFound(w, r)
 		return
 	}
-	p.Name = strings.TrimSpace(r.FormValue("name"))
-	p.Weekday = r.FormValue("weekday")
-	p.Start = strings.TrimSpace(r.FormValue("start"))
-	p.End = strings.TrimSpace(r.FormValue("end"))
+	// A programme from the website guide takes its name, day and times from there.
+	if p.GuideID == "" {
+		p.Name = strings.TrimSpace(r.FormValue("name"))
+		p.Weekday = r.FormValue("weekday")
+		p.Start = strings.TrimSpace(r.FormValue("start"))
+		p.End = strings.TrimSpace(r.FormValue("end"))
+	}
 	p.Studio = r.FormValue("studio")
 	p.Sponsorship = r.FormValue("sponsorship") == "on"
 	var err error

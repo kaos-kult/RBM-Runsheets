@@ -35,6 +35,11 @@ type Config struct {
 	Notify           notify.Config `json:"notify"`
 	OffsiteBackupDir string        `json:"offsiteBackupDir"` // required (design 15.3)
 	BackupHour       int           `json:"backupHour"`
+	// GuideURL is the website's MetaRadio program guide feed, e.g.
+	// https://www.rbm.org.au/wp-json/metaradio/v1/stationguide/?station=1.
+	// Empty means the programme grid is managed on the Programmes page (design 4.7).
+	GuideURL      string `json:"guideUrl"`
+	GuideEveryMin int    `json:"guideEveryMin"` // default 60
 }
 
 // Server is the running NUC service.
@@ -53,6 +58,7 @@ type Server struct {
 	lastCycle     time.Time
 	lastBeat      time.Time
 	lastBackupDay string
+	lastGuide     time.Time
 	planErr       error
 }
 
@@ -63,6 +69,9 @@ func New(cfg Config, db *store.Server, logger *log.Logger) *Server {
 	}
 	if cfg.BackupHour == 0 {
 		cfg.BackupHour = 2
+	}
+	if cfg.GuideEveryMin <= 0 {
+		cfg.GuideEveryMin = 60
 	}
 	if logger == nil {
 		logger = log.New(os.Stderr, "rbm server ", log.LstdFlags)
@@ -722,6 +731,7 @@ func (s *Server) Run(ctx context.Context) error {
 	defer tick.Stop()
 	for {
 		s.Cycle(ctx)
+		s.GuideIfDue(ctx)
 		s.FlushNotifications(ctx)
 		s.heartbeat(ctx)
 		s.BackupIfDue()

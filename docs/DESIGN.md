@@ -164,6 +164,20 @@ Each night the planner compares the committed counted seconds for the next two w
 
 ---
 
+### 4.7 Programme grid from the website (decided 28 Nov 2026)
+The station website's program guide (the MetaRadio WordPress plugin) is the one place the programme grid is kept. The website, the logger and this system all read it, which also gives management a reason to keep the public guide current. The studio whiteboard is the station's real source of truth, so management keeps the website matching the whiteboard.
+
+- **Feed:** `https://www.rbm.org.au/wp-json/metaradio/v1/stationguide/?station=1` (`guideUrl` in the server's `rbm.json`; empty turns the sync off and the Programmes page is edited by hand). It lists the next seven days, dated: programme ID, name, start and end. MetaRadio dates a show ending at midnight with its start date; the sync reads that as midnight that night.
+- **Hourly sync** (`guideEveryMin`, default 60), and a "Check the website now" button on the Programmes page.
+- **What the website decides:** each programme's name, day and times. On the Programmes page these are read-only for website programmes, marked "website".
+- **What stays here:** studio, sponsorship, promo mode, due rules and the programme's own recordings, all keyed by our programme ID, which never changes.
+- **Matching:** by the website's programme ID and the day, because one website programme can fill several days (The Breakfast Show is Monday and Wednesday; Good Morning Country is all five weekdays) while here each weekly slot is its own programme. The first sync links existing programmes by day and start time, or by day and name.
+- **New on the website:** a new programme with Studio A, Automatic, and **no sponsorship** until management sets it up, so a network show or one-off special is never given spots. Management is told.
+- **Moved or renamed:** applied; the planner re-plans. Management is told.
+- **Missing from the website:** the feed is a dated week, so a missing show may only be off for one week. It is **cancelled for that date only** (a one-off change marked "website", undone if it comes back). After 14 days missing it is **ended**.
+- **Held for a person** (Apply / Not now on the Programmes page, with an alert): the first sync; any sync changing more than a quarter of the grid; and any feed where more than half the grid vanishes at once, which is much likelier a website fault.
+- **Never trusted when broken:** if the website can't be read, answers with something that isn't the guide (for example a hosting "Account Suspended" page), or is empty, the grid stays as it was, the page shows the problem, and you get an alert if it has been failing for six hours.
+
 ## 5. Building a break (player)
 
 The break builder is a **pure function**: no clock, file or network access inside it. It is shared by the player, the simulator and the tests.

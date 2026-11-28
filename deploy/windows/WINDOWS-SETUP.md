@@ -52,8 +52,10 @@ Set-ExecutionPolicy -Scope Process Bypass
    ```
 
    `station.json` comes from `tools/fixture_from_register.py`, run once on any PC with Python (design 18).
-3. Open `http://10.0.1.5:8700` from an office PC. Confirm the deals and recordings, listening first. Check the programme grid, especially Drum N Bass and Shiny Side Up.
-4. Pair each studio. Each command writes that studio's `rbm.json`:
+3. Open `http://10.0.1.5:8700` from an office PC. Confirm the deals and recordings, listening first.
+4. Make the website's program guide match the studio whiteboard first. Then on **Programmes**, check the first read of the website's guide (it waits for you) and press **Apply these changes**. From then on the grid follows the website every hour. The feed address is `guideUrl` in `rbm.json`; the installer sets it to `https://www.rbm.org.au/wp-json/metaradio/v1/stationguide/?station=1`, and `-GuideUrl ""` turns the sync off.
+5. Set up the programmes the website added (Good Morning Country and any others): studio, and whether they carry sponsorship. New programmes start without sponsorship.
+6. Pair each studio. Each command writes that studio's `rbm.json`:
 
    ```powershell
    .\rbm.exe pair --config rbm.json --studio A --address 10.0.2.11:8710 --out studioA-rbm.json

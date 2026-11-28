@@ -32,6 +32,8 @@ param(
     [string] $NtfyTopic = "",
     # Outside heartbeat URL, e.g. https://hc-ping.com/<uuid> (design 11).
     [string] $HeartbeatUrl = "",
+    # The website's MetaRadio program guide feed; the programme grid follows it (design 4.7).
+    [string] $GuideUrl = "https://www.rbm.org.au/wp-json/metaradio/v1/stationguide/?station=1",
     [string] $InstallDir = "C:\RBM",
     [string] $ServiceUser = "rbm-svc",
     [string] $Source = $PSScriptRoot
@@ -75,6 +77,7 @@ if (Test-Path $config) {
             listen           = "${ListenAddress}:8700"
             syncIntervalSec  = 60
             offsiteBackupDir = $OffsiteBackupDir
+            guideUrl         = $GuideUrl
             notify           = [ordered]@{ ntfyTopic = $NtfyTopic; heartbeatUrl = $HeartbeatUrl }
         }
     }

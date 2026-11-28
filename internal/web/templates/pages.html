@@ -147,9 +147,22 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 
 {{define "programmes"}}{{template "head" .}}{{$d := .Data}}
 <h1>Programmes</h1>{{template "msg" $d.Msg}}
-<p><a class="btn primary" href="/programmes/new">Add a programme</a></p>
+{{with $d.Guide}}{{if .URL}}
+<div class="{{if or .Error .HeldWhy}}warnbox{{else}}msg{{end}}">
+<p><b>Names, days and times come from the website's program guide.</b> Change them there and they update here within the hour. Studio, sponsorship, promo mode and due rules are set here.</p>
+<p class="small">Last checked {{if .Checked.IsZero}}never{{else}}{{local .Checked}}{{end}}{{if not .OK.IsZero}} · last read successfully {{local .OK}}{{end}}{{if .Error}} · <b>problem: {{.Error}}</b>{{end}}</p>
+<form class="inline noprint" method="post" action="/guide/check"><button class="small">Check the website now</button></form>
+</div>
+{{with .Held}}<h2>Changes from the website, waiting for you</h2>
+<p class="warnbox">{{$d.Guide.HeldWhy}}</p>
+<ul>{{range .Changes}}<li>{{.Text}}</li>{{end}}</ul>
+<p class="noprint"><form class="inline" method="post" action="/guide/apply"><button class="primary">Apply these changes</button></form>
+<form class="inline" method="post" action="/guide/ignore"><button>Not now</button></form></p>
+<p class="help">If something here is wrong, fix the website's program guide instead, then check again.</p>{{end}}
+{{if .LastSummary}}<details><summary class="small">Last changes from the website</summary><pre class="small">{{.LastSummary}}</pre></details>{{end}}
+{{else}}<p><a class="btn primary" href="/programmes/new">Add a programme</a></p>{{end}}{{end}}
 <table><tr><th>Day</th><th>Time</th><th>Programme</th><th>Studio</th><th>Sponsorship</th><th>Promo mode</th><th class="r">Due rules</th></tr>
-{{range $d.Programmes}}<tr><td>{{.Weekday}}</td><td>{{.Start}}–{{.End}}</td><td><a href="/programmes/{{.ID}}">{{.Name}}</a></td><td>{{.Studio}}</td>
+{{range $d.Programmes}}<tr><td>{{.Weekday}}</td><td>{{.Start}}–{{.End}}</td><td><a href="/programmes/{{.ID}}">{{.Name}}</a>{{if .GuideID}} <span class="pill">website</span>{{end}}{{if and (not .ActiveTo.IsZero) (.ActiveTo.Before $d.Today)}} <span class="pill ended">ended</span>{{end}}{{if not .GuideMissing.IsZero}} <span class="pill draft">not on website</span>{{end}}</td><td>{{.Studio}}</td>
 <td>{{if .Sponsorship}}yes{{else}}no{{end}}</td>
 <td>{{.PromoMode}}{{if .PromoSetBy}} <span class="muted small">by {{.PromoSetBy}}</span>{{end}}
 <form class="inline" method="post" action="/programmes/{{.ID}}/reset-mode"><input type="hidden" name="mode" value="{{if eq (printf "%s" .PromoMode) "auto"}}manual{{else}}auto{{end}}"><button class="small">Set {{if eq (printf "%s" .PromoMode) "auto"}}manual{{else}}automatic{{end}}</button></form></td>
@@ -170,11 +183,12 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 <p class="small"><a href="/programmes">← Programmes</a></p>
 <h1>{{if $d.New}}New programme{{else}}{{$x.Name}}{{end}}</h1>{{template "msg" $d.Msg}}
 <form method="post" action="/programmes/{{if $d.New}}new{{else}}{{$x.ID}}{{end}}" class="grid2"><div>
-<label for="n">Name</label><input type="text" id="n" name="name" value="{{$x.Name}}" required>
+{{if $x.GuideID}}<p class="msg">From the website's program guide: <b>{{$x.Name}}</b>, {{$x.Weekday}} {{$x.Start}}–{{$x.End}}. Change the name, day or times on the website.</p>
+{{else}}<label for="n">Name</label><input type="text" id="n" name="name" value="{{$x.Name}}" required>
 <label for="wd">Day</label><select id="wd" name="weekday">{{range $w := list "Monday" "Tuesday" "Wednesday" "Thursday" "Friday" "Saturday" "Sunday"}}<option {{if eq $w $x.Weekday}}selected{{end}}>{{$w}}</option>{{end}}</select>
 <label for="s">Starts</label><input type="text" id="s" name="start" value="{{$x.Start}}" placeholder="e.g. 18:30">
 <label for="e">Ends</label><input type="text" id="e" name="end" value="{{$x.End}}" placeholder="e.g. 22:00">
-<p class="help">24-hour times. A programme past midnight ends at e.g. 25:00 (1 am).</p></div><div>
+<p class="help">24-hour times. A programme past midnight ends at e.g. 25:00 (1 am).</p>{{end}}</div><div>
 <label for="st">Studio</label><select id="st" name="studio"><option {{if eq $x.Studio "A"}}selected{{end}}>A</option><option {{if eq $x.Studio "B"}}selected{{end}}>B</option></select>
 <label class="check"><input type="checkbox" name="sponsorship" {{if $x.Sponsorship}}checked{{end}}> Carries sponsorship</label>
 <label for="af">Active from</label><input type="date" id="af" name="activeFrom" value="{{dateIn $x.ActiveFrom}}">

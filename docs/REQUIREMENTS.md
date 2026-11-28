@@ -110,6 +110,7 @@ This replaces the earlier plan, which still printed run sheets. Requirements are
   - a sponsor limited to certain programmes
   - a sponsor on one programme only
 - **R22.** From the deals, the system plans each week's quota per sponsor and spreads it across programmes, days and hours in the programme grid. No hour is planned over the working target.
+- **R22a.** **The programme grid comes from the website** (decided 28 Nov 2026). Names, days and times are read from the station website's program guide (MetaRadio), so the grid is kept in one place for the website, the logger and this system. Studio, sponsorship, promo mode and due rules stay in this system. Big or suspicious changes wait for management to confirm. The studio whiteboard remains the true grid; management keeps the website matching it.
 - **R23.** Versions of a spot (for example female and male voices) rotate automatically. The right date variant is chosen for each broadcast day ("this week", "tomorrow", "this morning").
 - **R24.** **Self-correction.** When spots go unplayed, the system re-plans the rest of the deal's period to recover them in later hours with spare capacity. This covers a programme that doesn't go ahead, too few breaks taken, or breaks stopped early.
 - **R25.** If a quota can't be recovered by the end of its period, it is reported to management with the reason (R60). Nothing is dropped silently.
@@ -227,4 +228,4 @@ All the questions that blocked design are answered. What remains doesn't block d
 1. Which categories count toward the limit: a charity campaign, market promotions, in-kind arrangements. (BMCC notices are decided: not counted, as on past sheets, R13a.)
 2. Which deals are contracted. When there isn't enough capacity, which sponsors get priority?
 3. The working target (proposed 270 s) and the recovery period: how long unplayed spots may be carried before they count as missed.
-4. The true end times of Drum N Bass and Shiny Side Up, and the full current programme grid.
+4. ~~The true end times of Drum N Bass and Shiny Side Up, and the full current programme grid.~~ Answered 28 Nov 2026: the studio whiteboard is the true grid (Drum and Bass 6:30–10 pm Saturday, Shiny Side Up 8–10 pm Sunday), and the website guide is kept to match it (R22a).

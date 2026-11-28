@@ -118,6 +118,11 @@ type Programme struct {
 	PromoMode   PromoMode  `json:"promoMode"`
 	PromoSetAt  time.Time  `json:"promoSetAt"`
 	PromoSetBy  string     `json:"promoSetBy"`
+	// GuideID is the programme's ID in the website's program guide (MetaRadio).
+	// When set, name, day and times come from the website (design 4.7).
+	GuideID string `json:"guideId,omitempty"`
+	// GuideMissing is the first day the website guide stopped listing it.
+	GuideMissing clock.Date `json:"guideMissing"`
 
 	StartMin, EndMin int          `json:"-"`
 	Day              time.Weekday `json:"-"`
@@ -266,6 +271,9 @@ type ProgrammeChange struct {
 	Date      clock.Date `json:"date"`
 	Programme string     `json:"programme"`
 	Kind      string     `json:"kind"` // cancelled, special
+	// Source is "website" when the guide sync made it (a show missing from
+	// the website for that date), so the sync can undo it if the show returns.
+	Source string `json:"source,omitempty"`
 }
 
 // Station is everything the planner and builder need to know.
