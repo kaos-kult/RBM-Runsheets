@@ -222,7 +222,6 @@ type view struct {
 	plays      []model.Play // own and other studio, recent
 	acked      bool
 	firstBreak bool
-	ownThisHr  bool
 	mode       model.PromoMode
 	counted    map[time.Time]int
 	leftToPlay []breaks.LeftToPlay
@@ -314,9 +313,6 @@ func (e *Engine) view() (*view, error) {
 		}
 		if p.Source == "break" {
 			v.firstBreak = false
-			if p.Kind == model.KindProgrammeID && clock.HourStart(p.Started).Equal(v.hour) {
-				v.ownThisHr = true
-			}
 		}
 	}
 	for _, a := range acks {
@@ -415,6 +411,21 @@ func (e *Engine) ownIDs(v *view) []*model.Recording {
 	return out
 }
 
+// stationIDs are the break station IDs whose audio this player holds, least played first.
+func (e *Engine) stationIDs(v *view) []*model.Recording {
+	uses := map[string]int{}
+	for _, p := range v.plays {
+		uses[p.Recording]++
+	}
+	var out []*model.Recording
+	for _, r := range breaks.StationIDs(v.st, v.occ.Day, uses) {
+		if r.SHA256 != "" {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 func (e *Engine) request(v *view, lengthMS int) breaks.Request {
 	uses := map[string]int{}
 	for _, p := range v.plays {
@@ -422,7 +433,7 @@ func (e *Engine) request(v *view, lengthMS int) breaks.Request {
 	}
 	return breaks.Request{St: v.st, Start: v.now, LengthMS: lengthMS, Mode: v.mode, Day: v.occ.Day, LeftToPlay: v.leftToPlay,
 		Uses: uses, CountedMS: v.counted, Due: v.due, FirstBreak: v.firstBreak, OwnIDs: e.ownIDs(v),
-		OwnIDThisHour: v.ownThisHr, Promos: e.promos(v)}
+		StationIDs: e.stationIDs(v), Promos: e.promos(v)}
 }
 
 // ---------------------------------------------------------------- audio

@@ -337,7 +337,7 @@ function modeSentence(m, el) {
   el.replaceChildren();
   const b = document.createElement('b'); b.textContent = m === 'manual' ? 'MANUAL' : 'AUTOMATIC';
   el.append(b, document.createTextNode(m === 'manual' ? ' – breaks are sponsors and notices only; play your IDs and promos yourself'
-    : ' – breaks include your show ID and promos'));
+    : ' – breaks include station and show IDs, and promos'));
 }
 // Shrink the programme name until it fits the dial.
 function fitName() { const n = $('prog'); let f = 42; n.style.fontSize = f + 'px';
@@ -459,7 +459,7 @@ function askMode(m) {
   if (!S || !S.onAir || (S.promoMode || 'auto') === m) return;
   $('modeTitle').textContent = 'Switch to ' + (m === 'manual' ? 'MANUAL' : 'AUTOMATIC') + '?';
   $('modeText').textContent = m === 'manual' ? 'Breaks will only play sponsors and notices. You’ll play your own IDs and promos with the buttons. This is remembered for ' + S.programme + '.'
-    : 'Breaks will also play your show ID and promos for other programmes. This is remembered for ' + S.programme + '.';
+    : 'Breaks will also open with a station ID, close with your show ID, and play promos for other programmes. This is remembered for ' + S.programme + '.';
   $('modeYes').onclick = () => { hide('modebox'); act('/mode', {mode:m}); };
   show('modebox');
 }

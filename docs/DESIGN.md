@@ -69,7 +69,7 @@ All times are stored as UTC instants. Clock hours are worked out in `Australia/S
 | `category` | id, name, kind (sponsorship / station_id / programme_id / programme_promo / community / safety), **counts** (bool), colour |
 | `sponsor` | id, name, **competitor_group** (e.g. "hardware"; sponsors in the same group are never back to back), contact, notes |
 | `deal` | id, sponsor_id, name, category_id, obligation, priority, quota_kind (week / total), quota, start_date, end_date, status (draft / active / paused / ended), max_per_hour, max_per_programme, allowed_programmes, excluded_programmes, allowed_hours, required_programmes, event_dates, lead_days, booking_ref, notes |
-| `recording` | id, **sha256** (also the audio file name), original_name, category_id, deal_id?, programme_id? (for programme IDs and promos), title, voice, variant (event week / day before / event day / weekly), valid_from, valid_to, duration_ms, lufs, gain_db, peak_dbfs, weight, featured_weight, status (draft / approved / retired), uploaded_by, uploaded_at |
+| `recording` | id, **sha256** (also the audio file name), original_name, category_id, deal_id?, programme_id? (for programme IDs and promos), title, voice, variant (event week / day before / event day / weekly), valid_from, valid_to, duration_ms, lufs, gain_db, peak_dbfs, weight, featured_weight, **break_id** (station IDs that may open a break, R6b), status (draft / approved / retired), uploaded_by, uploaded_at |
 | `programme` | id, name, weekday, start, end (local times; end may pass midnight, e.g. 25:00 = 1 am next day, section 13), **studio** (A or B, default A), active_from, active_to, sponsorship_allowed, **promo_mode**, promo_mode_set_at, promo_mode_set_by (player id or user) |
 | `programme_change` | date, programme_id, kind (cancelled / special_no_sponsorship / time_change), detail |
 | `due_rule` | id, item (recording or group, e.g. CNB), programmes (list, or all), hour (1 = the programme's first hour, or any), frequency (once per programme / once per hour / once per day), strength (**show start** / **opener** / **notice**), carry_forward (bool), active |
@@ -189,8 +189,10 @@ The break builder is a **pure function**: no clock, file or network access insid
    - **Openers** are always added to the programme's first break, whatever L is: the slider's minimum rises to include them.
    - Anything already played (from the card, a button or an earlier break) is never added again.
    - **Notices** are added while the break stays within L. One that doesn't fit stays due for the next break, and the screen says so (6.2).
-3. **Promos (Automatic mode only, R4a).**
-   - **The show's own ID:** one of the programme's own IDs, rotating, if no break has included one this hour. IDs played from the buttons don't suppress this (R4b).
+3. **IDs and promos (Automatic mode only, R4a).**
+   - **The show's own ID:** one of the programme's own IDs, rotating, in **every** break. It goes last, leading back into the show. IDs played from the buttons don't suppress this (R4b).
+   - **A station ID:** one from the pool management has ticked (R6b), least played first, at most 20 s, in every break.
+   - Both are in the default length and get in before promos when L is short.
    - **Filler:** fill up to L with **promos for other programmes**, chosen by R4f:
      - leave out the programme on air, and any promo played (by either studio) within the repeat gap;
      - score the rest by fewest plays this week, then featured weight, then how soon the promoted show airs (within the look-ahead window).
@@ -198,10 +200,13 @@ The break builder is a **pure function**: no clock, file or network access insid
      The builder picks greedily, then swaps the last item for a shorter one if that brings the total closer to L. This is the "snap to whole items" in R2.
 4. **On-air order.** This follows the order of today's run sheets (5.1b):
    1. show-start items not yet played, then openers (Acknowledgement or Welcome to Country);
-   2. the show's own ID (or a station ID);
+   2. a station ID;
    3. notices (CNB, BMCC);
    4. sponsorship, as one unbroken run;
-   5. promos for other programmes.
+   5. promos for other programmes;
+   6. the show's own ID, last, so the break leads straight back into the show.
+
+   **Changed 28 Nov 2026.** The run sheets put the own ID near the top of the hour, and this list first put it first in the break. But sheets list items per hour, not per break, so they can't show whether an ID opened or closed a break. The station chose own ID last, leading back into the show, and a station ID to open every break.
 
    Two sponsors from the same competitor group (`sponsor.competitor_group`) are never placed next to each other.
 
@@ -247,7 +252,7 @@ Sheets list items per hour, not per break, so the top of the sheet corresponds t
 **Output.** The item list, the total length, the counted seconds this break adds, the hour's counted total afterwards, and anything left to play that didn't fit, along with the reason ("over the hour's limit" or "beyond the length you chose").
 
 ### 5.2 Slider behaviour (R2)
-- **Starting position:** the length needed to clear what's left to play this hour, plus due items, plus (in Automatic) the show's own ID. It is rounded up to the next whole item.
+- **Starting position:** the length needed to clear what's left to play this hour, plus due items, plus (in Automatic) a station ID and the show's own ID. It is rounded up to the next whole item.
 - **Minimum:** in a programme's first break, the slider can't go below the length of its openers and any show-start items still unplayed.
 - **Dragging:** each drag recalculates the break. The builder runs in microseconds, so the preview updates live.
 - **Range:** from the minimum to the maximum length setting (default 30 s to 10 min).
@@ -302,7 +307,7 @@ Sheets list items per hour, not per break, so the top of the sheet corresponds t
 **Main screen (Automatic mode, mouse-driven)**
 ```
 ┌─ green band down both edges ─────────────────────────────────────────────────────┐
-│ AUTOMATIC – breaks include your show ID and promos      [ Automatic | Manual ]   │
+│ AUTOMATIC – breaks include station and show IDs, and promos [Auto|Manual]      │
 │                                                                                  │
 │  THE SUNDAY VIEW · 9am hour                     Sponsorship this hour  2:41 / 4:30│
 │  3 sponsors left this hour (1:52)                ███████████████░░░░░             │
@@ -340,7 +345,7 @@ The "left this hour" line turns amber in the last 15 minutes of the hour (settin
 - **Stopping:** fades out over 50 ms to avoid a click. Everything unplayed stays on the list to play.
 
 **Other screens**
-- **Start-of-show card** (R4e): when the programme changes, a large card appears: "THE SUNDAY VIEW is in AUTOMATIC mode – breaks include your show ID and promos."
+- **Start-of-show card** (R4e): when the programme changes, a large card appears: "THE SUNDAY VIEW is in AUTOMATIC mode – breaks include station and show IDs, and promos."
   - **Show-start items:** if the programme has any, the card lists them, and the **main button is [Play now (0:36)]**. The alternative is a smaller [Later].
   - **Openers:** the card says they will play in the first break, and offers [Play openers now] for presenters who prefer to open with them.
   - **Never during a break:** the card waits until the break ends, and it never covers the safety buttons.

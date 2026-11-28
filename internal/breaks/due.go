@@ -138,3 +138,22 @@ func ChoosePromos(st *model.Station, onAir *model.Programme, now time.Time, h Pr
 	}
 	return out
 }
+
+// StationIDs lists the station IDs a break may open with on broadcast day d:
+// recordings management has marked "use in breaks", approved, valid today
+// and short enough. Least played first, so they rotate (uses counts plays).
+func StationIDs(st *model.Station, d clock.Date, uses map[string]int) []*model.Recording {
+	var out []*model.Recording
+	for _, r := range st.Recordings {
+		if r.BreakID && !r.Counts && r.Kind == model.KindStationID && r.Usable(d) && r.DurationMS > 0 && r.DurationMS <= MaxStationIDMS {
+			out = append(out, r)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if uses[out[i].ID] != uses[out[j].ID] {
+			return uses[out[i].ID] < uses[out[j].ID]
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
+}

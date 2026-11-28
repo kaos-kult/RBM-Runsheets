@@ -16,15 +16,20 @@ type Group int
 const (
 	GShowStart Group = iota // content warning, Codes of Practice not yet played
 	GOpener                 // Acknowledgement / Welcome to Country
-	GOwnID                  // the show's own ID
+	GStationID              // a station ID, opening the break
 	GNotice                 // CNB, BMCC
 	GSponsor                // counted sponsorship, one unbroken run
 	GPromo                  // promos for other programmes
+	GOwnID                  // the show's own ID, last, leading back into the show
 )
 
 func (g Group) String() string {
-	return [...]string{"show start", "opener", "own ID", "notice", "sponsor", "promo"}[g]
+	return [...]string{"show start", "opener", "station ID", "notice", "sponsor", "promo", "own ID"}[g]
 }
+
+// MaxStationIDMS is the longest recording used as a station ID in a break.
+// Longer station items (e.g. a 90-second membership appeal) stay on the buttons.
+const MaxStationIDMS = 20_000
 
 // Item is one entry in a break.
 type Item struct {
@@ -52,19 +57,19 @@ type Due struct {
 // Request is everything the builder needs. The caller is responsible for
 // removing allotments already filled by this studio or the other one.
 type Request struct {
-	St            *model.Station
-	Start         time.Time // when the break would start
-	LengthMS      int       // slider value; 0 = the default length
-	Mode          model.PromoMode
-	Day           clock.Date
-	LeftToPlay    []LeftToPlay
-	Uses          map[string]int     // plays per recording, for rotation
-	CountedMS     map[time.Time]int  // counted ms already aired per clock hour (both studios)
-	Due           []Due              // pending show-start items, openers and notices
-	FirstBreak    bool               // openers go in the programme's first break
-	OwnIDs        []*model.Recording // the show's own IDs, best first
-	OwnIDThisHour bool               // a break already included the own ID this hour
-	Promos        []*model.Recording // promos for other programmes, best first, already filtered
+	St         *model.Station
+	Start      time.Time // when the break would start
+	LengthMS   int       // slider value; 0 = the default length
+	Mode       model.PromoMode
+	Day        clock.Date
+	LeftToPlay []LeftToPlay
+	Uses       map[string]int     // plays per recording, for rotation
+	CountedMS  map[time.Time]int  // counted ms already aired per clock hour (both studios)
+	Due        []Due              // pending show-start items, openers and notices
+	FirstBreak bool               // openers go in the programme's first break
+	OwnIDs     []*model.Recording // the show's own IDs, best first
+	StationIDs []*model.Recording // station IDs marked for breaks, best first (see StationIDs)
+	Promos     []*model.Recording // promos for other programmes, best first, already filtered
 }
 
 // Leftover is sponsorship left to play, or a due item, that didn't go in, and why.
@@ -228,9 +233,20 @@ func selectItems(r Request, L int, promos bool) selection {
 		}
 		add(Item{Group: GNotice, Recording: d.Recording})
 	}
-	// 4. Own ID (also in the default length, even when promos are off).
-	if r.Mode == model.Automatic && !r.OwnIDThisHour && len(r.OwnIDs) > 0 && s.total+r.OwnIDs[0].DurationMS <= L {
-		add(Item{Group: GOwnID, Recording: r.OwnIDs[0]})
+	// 4. Automatic mode: the show's own ID, which closes every break and leads
+	// back into the show, then a station ID to open it. Both are in the
+	// default length, even when promos are off, and both come before promos
+	// when the length is short.
+	if r.Mode == model.Automatic {
+		if len(r.OwnIDs) > 0 && s.total+r.OwnIDs[0].DurationMS <= L {
+			add(Item{Group: GOwnID, Recording: r.OwnIDs[0]})
+		}
+		for _, id := range r.StationIDs {
+			if id.DurationMS <= MaxStationIDMS && s.total+id.DurationMS <= L {
+				add(Item{Group: GStationID, Recording: id})
+				break
+			}
+		}
 	}
 	if !promos {
 		return s

@@ -336,11 +336,15 @@ func runImportJSON(args []string) {
 	fail(err)
 	st, err := model.Load(fs.Arg(0))
 	fail(err)
+	n := st.SuggestBreakIDs()
 	db := openServerDB(c)
 	defer db.Close()
 	fail(db.ImportStation(st, "import"))
 	fmt.Printf("Imported %d programmes, %d deals, %d recordings, %d due rules.\n",
 		len(st.Programmes), len(st.Deals), len(st.Recordings), len(st.DueRules))
+	if n > 0 {
+		fmt.Printf("Ticked %d station IDs to open breaks: check them under Recordings.\n", n)
+	}
 }
 
 // rbm import --config rbm.json --station station.json --library "Promo Audio Files"
@@ -371,6 +375,9 @@ func runImport(args []string) {
 	fmt.Printf("Imported %d recordings (%d with audio), %d programmes, %d deals, %d due rules.\n",
 		rep.Recordings, rep.Audio, len(st.Programmes), len(st.Deals), len(st.DueRules))
 	fmt.Printf("Loudness target set to %.1f LUFS (the library's median).\n", rep.TargetLUFS)
+	if rep.BreakIDs > 0 {
+		fmt.Printf("Ticked %d station IDs to open breaks: check them under Recordings.\n", rep.BreakIDs)
+	}
 	if o.Draft {
 		fmt.Println("Deals and recordings are drafts: confirm them on the management pages before anything plays.")
 	}

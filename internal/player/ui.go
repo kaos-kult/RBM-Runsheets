@@ -84,6 +84,8 @@ func kindLabel(g string, r *model.Recording) string {
 		return "sponsor"
 	case "own ID":
 		return "your ID"
+	case "station ID":
+		return "station ID"
 	case "promo":
 		return "promo"
 	case "notice":

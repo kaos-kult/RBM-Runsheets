@@ -440,6 +440,8 @@ func (a *App) recordingSave(w http.ResponseWriter, r *http.Request, u User) {
 	default:
 		rec.Counts = r.FormValue("counts") == "on"
 	}
+	// Only uncounted station IDs can open a break.
+	rec.BreakID = r.FormValue("breakId") == "on" && rec.Kind == model.KindStationID && !rec.Counts
 	if err := a.S.DB.PutEntity("recording", rec.ID, rec, u.Name); err != nil {
 		a.fail(w, err)
 		return

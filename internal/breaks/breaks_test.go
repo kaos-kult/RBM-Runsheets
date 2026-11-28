@@ -160,9 +160,84 @@ func TestOrderAndPromos(t *testing.T) {
 	req.Mode = model.Manual
 	r = Build(req)
 	for _, it := range r.Items {
-		if it.Group == GPromo || it.Group == GOwnID {
+		if it.Group == GPromo || it.Group == GOwnID || it.Group == GStationID {
 			t.Fatalf("manual mode must not add IDs or promos: %+v", it)
 		}
+	}
+}
+
+// TestIDsBracketTheBreak: in Automatic, a station ID opens the break (after
+// openers) and the show's own ID closes it, in every break; both get in
+// before promos when the length is short.
+func TestIDsBracketTheBreak(t *testing.T) {
+	recs := []*model.Recording{
+		rec("a", "A", model.KindSponsorship, 40_000),
+		rec("ack", "ACK", model.KindStationID, 11_000), rec("own", "", model.KindProgrammeID, 8_000),
+		rec("sid", "", model.KindStationID, 6_000), rec("p1", "", model.KindProgrammePromo, 30_000),
+	}
+	st := station(t, []*model.Deal{deal("A", model.Target, "")}, recs,
+		[]*model.DueRule{{ID: "o", Item: "ack", Strength: model.Opener}})
+	start := clock.At(day, 9*60+20)
+	due := Pending(st, RulesFor(st, st.Programme("P1"), nil), 1, day, map[string]bool{})
+	req := Request{St: st, Start: start, Day: day, LengthMS: 120_000, Mode: model.Automatic, Due: due, FirstBreak: true,
+		OwnIDs: []*model.Recording{st.Recording("own")}, StationIDs: []*model.Recording{st.Recording("sid")},
+		Promos: []*model.Recording{st.Recording("p1")}, LeftToPlay: []LeftToPlay{leftToPlay(st, "a1", "A", start)}}
+	order := func(r Result) (ids []string) {
+		for _, it := range r.Items {
+			ids = append(ids, it.Recording.ID)
+		}
+		return ids
+	}
+	if got := fmt.Sprint(order(Build(req))); got != "[ack sid a p1 own]" {
+		t.Fatalf("want opener, station ID, sponsor, promo, own ID; got %s", got)
+	}
+	// A later break in the same hour still opens and closes with IDs.
+	req.FirstBreak, req.Start = false, start.Add(20*time.Minute)
+	if got := fmt.Sprint(order(Build(req))); got != "[sid a p1 own]" {
+		t.Fatalf("later break: got %s", got)
+	}
+	// Short break: the IDs get in before the promo does.
+	req.LengthMS = 54_000
+	if got := fmt.Sprint(order(Build(req))); got != "[sid a own]" {
+		t.Fatalf("short break: got %s", got)
+	}
+}
+
+// TestStationIDPool: only ticked, approved, uncounted station IDs of 20 s or
+// less open breaks, least played first.
+func TestStationIDPool(t *testing.T) {
+	mk := func(id string, ms int, tick bool) *model.Recording {
+		r := rec(id, "", model.KindStationID, ms)
+		r.BreakID = tick
+		return r
+	}
+	long := mk("long", 91_000, true)
+	draft := mk("draft", 5_000, true)
+	draft.Status = "draft"
+	st := station(t, nil, []*model.Recording{mk("x", 6_000, true), mk("y", 8_000, true), mk("unticked", 5_000, false), long, draft}, nil)
+	got := StationIDs(st, day, map[string]int{"x": 3, "y": 1})
+	if len(got) != 2 || got[0].ID != "y" || got[1].ID != "x" {
+		t.Fatalf("want [y x] (least played first), got %v", got)
+	}
+}
+
+func TestSuggestBreakIDs(t *testing.T) {
+	mk := func(id, title string, ms int) *model.Recording {
+		r := rec(id, "", model.KindStationID, ms)
+		r.Title = title
+		return r
+	}
+	st := station(t, nil, []*model.Recording{
+		mk("1", "You're Listening To RBM 1", 7_800), mk("2", "Quick Eighty Nine Point One RBM", 2_600),
+		mk("3", "Merry Christmas from RBM", 10_900), mk("4", "Breakfast with Brad", 3_600),
+		mk("5", "Join RBM Promo Oct 2026", 91_400), mk("6", "RBM Acknowledges Darug & Gundungurra Peoples", 11_400),
+	}, []*model.DueRule{{ID: "r", Item: "6", Strength: model.Opener}})
+	if n := st.SuggestBreakIDs(); n != 2 || !st.Recording("1").BreakID || !st.Recording("2").BreakID {
+		t.Fatalf("should tick only the two plain station IDs, ticked %d", n)
+	}
+	st.Recording("2").BreakID = false
+	if n := st.SuggestBreakIDs(); n != 0 || st.Recording("2").BreakID {
+		t.Fatal("must not change management's choices once any ID is ticked")
 	}
 }
 

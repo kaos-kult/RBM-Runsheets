@@ -30,6 +30,7 @@ type Options struct {
 // Report summarises an import.
 type Report struct {
 	Recordings, Audio, Missing, Unsupported int
+	BreakIDs                                int // station IDs ticked to open breaks
 	TargetLUFS                              float64
 	Problems                                []string
 }
@@ -101,5 +102,6 @@ func Run(db *store.Server, st *model.Station, o Options) (Report, error) {
 	if err := st.Prepare(); err != nil {
 		return rep, err
 	}
+	rep.BreakIDs = st.SuggestBreakIDs()
 	return rep, db.ImportStation(st, "import")
 }

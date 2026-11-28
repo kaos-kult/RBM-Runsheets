@@ -164,9 +164,53 @@ type Recording struct {
 	Status     string     `json:"status"`
 	Weight     float64    `json:"weight"`
 	Featured   float64    `json:"featured"`
-	LUFS       float64    `json:"lufs"`
-	PeakDB     float64    `json:"peakDb"`
-	GainDB     float64    `json:"gainDb"` // applied at playback; the file is never changed (R32)
+	// BreakID: a station ID management has chosen to open automatic breaks.
+	// Seasonal, event and other shows' IDs are left unticked.
+	BreakID bool    `json:"breakId,omitempty"`
+	LUFS    float64 `json:"lufs"`
+	PeakDB  float64 `json:"peakDb"`
+	GainDB  float64 `json:"gainDb"` // applied at playback; the file is never changed (R32)
+}
+
+// SuggestBreakIDs ticks "use in breaks" on the station IDs that look like
+// plain, all-year station IDs, as a starting point for management to check.
+// It does nothing if any recording is already ticked, so a choice management
+// has made is never overwritten. It returns how many it ticked.
+func (st *Station) SuggestBreakIDs() int {
+	for _, r := range st.Recordings {
+		if r.BreakID {
+			return 0
+		}
+	}
+	due := map[string]bool{}
+	for _, d := range st.DueRules {
+		due[d.Item] = true
+	}
+	// Words that mark an ID as seasonal, for an event, or for one show.
+	skip := []string{"christmas", "easter", "new year", "bbq", "breakfast", "show", "monday", "tuesday", "wednesday",
+		"thursday", "friday", "saturday", "sunday", "website", "promo", "meditation", "codes of practice", "acknowledg", "welcome"}
+	n := 0
+	for _, r := range st.Recordings {
+		t := strings.ToLower(r.Title)
+		if r.Kind != KindStationID || r.Group != "" || due[r.ID] || r.DurationMS > 20_000 {
+			continue
+		}
+		if !(strings.Contains(t, "rbm") || strings.Contains(t, "89") || strings.Contains(t, "eighty nine")) {
+			continue
+		}
+		ok := true
+		for _, w := range skip {
+			if strings.Contains(t, w) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			r.BreakID = true
+			n++
+		}
+	}
+	return n
 }
 
 // Resolve finds the recording a due rule's item refers to on broadcast day d:

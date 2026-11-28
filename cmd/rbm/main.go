@@ -76,6 +76,7 @@ func simulate(args []string) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	st.SuggestBreakIDs() // as an import would, unless the file already chooses them
 	d, err := clock.ParseDate(*from)
 	if err != nil || d.Weekday() != time.Monday {
 		fmt.Fprintln(os.Stderr, "--from must be a Monday, YYYY-MM-DD")

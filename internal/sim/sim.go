@@ -220,22 +220,16 @@ func (w *world) runOccurrence(o plan.Occurrence, carried []*model.DueRule, inRep
 			at = append(at, lo.Add(time.Duration(w.rng.Int63n(int64(hi.Sub(lo))))))
 		}
 		sort.Slice(at, func(i, j int) bool { return at[i].Before(at[j]) })
-		ownThisHour := false
 		for _, bt := range at {
 			if bt.Before(t) {
 				bt = t // still playing the previous break
 			}
-			res := w.buildBreak(o, h, hourIdx, bt, rules, played, first, ownThisHour)
+			res := w.buildBreak(o, h, hourIdx, bt, rules, played, first)
 			if len(res.Items) == 0 {
 				continue
 			}
 			first = false
 			t = w.airBreak(o, bt, res, mark, inReport)
-			for _, it := range res.Items {
-				if it.Group == breaks.GOwnID {
-					ownThisHour = true
-				}
-			}
 		}
 	}
 	// Anything still due at the end of the programme is reported (design 4.5a).
@@ -252,7 +246,7 @@ func (w *world) runOccurrence(o plan.Occurrence, carried []*model.DueRule, inRep
 }
 
 func (w *world) buildBreak(o plan.Occurrence, hour time.Time, hourIdx int, at time.Time, rules []*model.DueRule,
-	played map[string]bool, first, ownThisHour bool) breaks.Result {
+	played map[string]bool, first bool) breaks.Result {
 	filled := map[string]bool{}
 	for _, p := range w.plays {
 		if p.Allotment != "" && p.Completed {
@@ -295,7 +289,7 @@ func (w *world) buildBreak(o plan.Occurrence, hour time.Time, hourIdx int, at ti
 	promos := breaks.ChoosePromos(w.st, o.Programme, at, breaks.PromoHistory{LastPlayed: w.lastPlay, PlaysWeek: pw, NextAiring: next})
 	req := breaks.Request{St: w.st, Start: at, Mode: o.Programme.PromoMode, Day: o.Day, LeftToPlay: left, Uses: w.uses,
 		CountedMS: counted, Due: breaks.Pending(w.st, rules, hourIdx, o.Day, played), FirstBreak: first,
-		OwnIDs: own, OwnIDThisHour: ownThisHour, Promos: promos}
+		OwnIDs: own, StationIDs: breaks.StationIDs(w.st, o.Day, w.uses), Promos: promos}
 	if !o.Sponsorship {
 		req.LeftToPlay = nil
 	}

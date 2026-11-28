@@ -44,7 +44,7 @@ This replaces the earlier plan, which still printed run sheets. Requirements are
   2. **Station and community items due**, which don't count toward the limit. For example, content warnings, the Codes of Practice and Acknowledgement of Country open the programmes that carry them today, and the Community Noticeboard plays once per programme. If the first programme of the day doesn't go ahead, its Acknowledgement of Country moves to the next programme that airs.
   3. **Promos**, depending on the programme's promo mode (R4a): the programme's own in-show ID, and promos for other programmes to fill the rest of the length chosen. Promos don't count toward the limit, so a longer break never means more sponsorship than the limit allows.
 - **R4a.** **Promo mode is the presenter's setting, remembered per programme** (decided). It is saved for that programme and applies next time the programme is on air, in either studio. There are two modes:
-    - **Automatic:** breaks also include the show's own ID once an hour, and promos for other programmes to fill the chosen length.
+    - **Automatic:** every break also opens with a station ID and closes with the show's own ID, leading back into the show (decided 28 Nov 2026), with promos for other programmes to fill the chosen length. Station IDs come from a pool management ticks (R6b).
     - **Manual:** breaks hold only sponsorship and items that are due. The presenter plays IDs and promos from the buttons.
 
     The instant buttons (R6) are on screen in **both** modes, so a presenter in Automatic can still play their own ID between tracks.
@@ -52,7 +52,7 @@ This replaces the earlier plan, which still printed run sheets. Requirements are
 - **R4c.** New programmes start in **Automatic** (decided; a management setting, R28).
 - **R4d.** The mode switch is **on the main studio screen**, next to the break control, as a two-way switch: Automatic / Manual. It is never inside a settings menu (decided). Changing it takes effect from the next break.
 - **R4e.** **The mode must be obvious to every presenter, including those least used to computers** (decided):
-    - **Plain words, always visible.** The current mode is stated in a sentence, not just a label, for example "AUTOMATIC – breaks include your show ID and promos" or "MANUAL – breaks are sponsors only; play your IDs and promos yourself".
+    - **Plain words, always visible.** The current mode is stated in a sentence, not just a label, for example "AUTOMATIC – breaks include station and show IDs, and promos" or "MANUAL – breaks are sponsors only; play your IDs and promos yourself".
     - **Colour plus words.** Each mode has its own colour across the whole screen edge, and the break button carries the same colour and wording. Colour is never the only signal.
     - **In the preview.** Every break preview lists what it will play, with IDs and promos marked, so a presenter can see the mode's effect before pressing play.
     - **At the start of each show.** When a programme comes on air, the screen shows a large notice of its mode that stays until the presenter taps OK.
@@ -64,7 +64,7 @@ This replaces the earlier plan, which still printed run sheets. Requirements are
     - spread exposure evenly across programmes.
 
     Today 91% of these promos advertise another show, and they are picked by hand. Management uploads each promo with the programme it is for; nothing else is needed.
-- **R4g.** Within a break, items go to air in the same order as today's run sheets: openers, then the show's own ID, then notices, then sponsors as one run, then promos for other programmes.
+- **R4g.** Within a break, items go to air in this order: show-start items and openers, then a station ID, then notices, then sponsors as one run, then promos for other programmes, and last the show's own ID, leading back into the show (decided 28 Nov 2026; previously the own ID came first).
 - **R4h.** **Content warnings and the Codes of Practice play at the start of the show**, not in the first break, because the first break may be well into an explicit programme. The start-of-show card offers them as its main button. If one hasn't played 5 minutes in, an amber reminder with a play button appears. An item played this way isn't repeated in a break.
 - **R5.** Before playing, the screen shows the break's contents and total length. The presenter can **stop** the break at any point. An item stopped before it ends is logged as not played in full and stays on the list to play. There is **no skip button** (decided): skipping a sponsor part-way would use up seconds of the hour's limit without delivering the play. A faulty item is handled by stopping and reporting a problem.
 - **R5a.** **Big countdown during a break** (decided). While a break plays, the screen is dominated by a large countdown to the end of the break, readable from across the studio. It also shows:
@@ -81,6 +81,7 @@ This replaces the earlier plan, which still printed run sheets. Requirements are
   - Total Fire Ban (female and male voice)
   - the song language warning
 - **R6a.** Instant-button items never count toward the 5-minute limit, and each one is logged like any other play. Station and programme IDs may repeat within an hour; promos for other programmes don't (R4b).
+- **R6b.** **Station IDs in breaks.** Management ticks which station IDs may open a break ("Use in breaks as a station ID" on the recording). Only all-year IDs of 20 seconds or less belong there, not seasonal, event or one show's IDs. On import, the plain ones ("You're listening to RBM" and similar) are ticked as a starting point. Breaks rotate through the pool, least played first.
 - **R7.** The "left this hour" line turns amber late in the hour. Anything still unplayed carries over to later hours (R24) and appears in the management report (R60).
 - **R8.** There is no paper sheet and no file browsing. Presenters never need to know file names or numbers.
 - **R9.** The screen is usable at a glance mid-show: readable from a seated position, and operated by **mouse** (decided) with large, well-spaced buttons. It runs as a kiosk.
