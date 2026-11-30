@@ -16,6 +16,9 @@ type Options struct {
 	Worker []string // program and arguments
 	Kiosk  []string // browser and arguments; empty = no browser
 	Log    *log.Logger
+	// Background starts the worker without a console window and without
+	// passing on standard output (the supervisor has no console then).
+	Background bool
 }
 
 // Run keeps the worker (and browser) running until ctx ends.
@@ -24,14 +27,20 @@ func Run(ctx context.Context, o Options) error {
 		o.Log = log.New(os.Stderr, "rbm supervisor ", log.LstdFlags)
 	}
 	var wg sync.WaitGroup
-	keep := func(name string, argv []string, delay time.Duration) {
+	keep := func(name string, argv []string, delay time.Duration, worker bool) {
 		defer wg.Done()
 		time.Sleep(delay)
 		restarts := 0
 		for ctx.Err() == nil {
 			cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 			// The worker writes its own log file; keep the console for whoever is watching.
-			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+			if o.Background {
+				if worker {
+					noWindow(cmd)
+				}
+			} else {
+				cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+			}
 			start := time.Now()
 			err := cmd.Run()
 			if ctx.Err() != nil {
@@ -47,10 +56,10 @@ func Run(ctx context.Context, o Options) error {
 		}
 	}
 	wg.Add(1)
-	go keep("player", o.Worker, 0)
+	go keep("player", o.Worker, 0, true)
 	if len(o.Kiosk) > 0 {
 		wg.Add(1)
-		go keep("kiosk browser", o.Kiosk, 3*time.Second) // let the screen server start first
+		go keep("kiosk browser", o.Kiosk, 3*time.Second, false) // let the screen server start first
 	}
 	wg.Wait()
 	return nil

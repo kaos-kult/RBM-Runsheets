@@ -62,5 +62,15 @@ func setupLogging(c *Config, role string) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return
 	}
-	logOut = io.MultiWriter(os.Stderr, &dailyFile{dir: dir, role: role})
+	// The file first, and the console best-effort: a hidden or closed console
+	// must never stop the log file being written.
+	logOut = io.MultiWriter(&dailyFile{dir: dir, role: role}, bestEffort{os.Stderr})
+}
+
+// bestEffort writes where it can and never reports a failure.
+type bestEffort struct{ w io.Writer }
+
+func (b bestEffort) Write(p []byte) (int, error) {
+	b.w.Write(p)
+	return len(p), nil
 }

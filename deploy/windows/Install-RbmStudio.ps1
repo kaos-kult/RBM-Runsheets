@@ -120,10 +120,15 @@ $common = @{
     Trigger = New-ScheduledTaskTrigger -AtLogOn -User $StudioUser
 }
 # The player runs in Studio's own session, so it uses that session's default sound output.
-Register-ScheduledTask -TaskName "RBM Studio Player" -Force @common `
-    -Action (New-ScheduledTaskAction -Execute $exe -Argument "player --config `"$config`"" -WorkingDirectory $InstallDir) | Out-Null
+# --background: no console window for a presenter to close. The trigger also
+# repeats every minute: if the player isn't running it starts again, and if it
+# is, IgnoreNew makes the repeat do nothing.
+$playerTrigger = New-ScheduledTaskTrigger -AtLogOn -User $StudioUser
+$playerTrigger.Repetition = (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)).Repetition
+Register-ScheduledTask -TaskName "RBM Studio Player" -Force -Settings $common.Settings -Principal $common.Principal -Trigger $playerTrigger `
+    -Action (New-ScheduledTaskAction -Execute $exe -Argument "player --background --config `"$config`"" -WorkingDirectory $InstallDir) | Out-Null
 Export-ScheduledTask -TaskName "RBM Studio Player" | Set-Content -Encoding Unicode (Join-Path $InstallDir "rbm-player-task.xml")
-Done "task 'RBM Studio Player' (copy saved as rbm-player-task.xml)"
+Done "task 'RBM Studio Player': no console window, restarted within a minute if it stops (copy saved as rbm-player-task.xml)"
 
 Step 4 "Studio account settings at every sign-in"
 $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"

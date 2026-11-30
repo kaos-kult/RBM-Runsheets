@@ -136,6 +136,9 @@ if (-not $cred) {
 }
 $action = New-ScheduledTaskAction -Execute $exe -Argument "server --config `"$config`"" -WorkingDirectory $InstallDir
 $trigger = New-ScheduledTaskTrigger -AtStartup
+# Also every minute, forever: if the server isn't running (it stopped, or was
+# stopped), this starts it; if it is, IgnoreNew below makes this do nothing.
+$trigger.Repetition = (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)).Repetition
 # No time limit, run on battery, never stopped when idle, restarted every
 # minute if it fails (design 15.2: every default that could stop it is off).
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries `

@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -124,10 +125,23 @@ func runServer(args []string) {
 	fail(err)
 	hs := &http.Server{Addr: c.Server.Listen, Handler: app.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
+		// At boot the NUC's address may not exist yet, so keep trying instead
+		// of giving up: the planner and sync carry on meanwhile.
+		ln, err := net.Listen("tcp", c.Server.Listen)
+		for waited := 0; err != nil; waited++ {
+			if waited%12 == 0 {
+				s.Log.Printf("management pages can't listen on %s yet (%v); retrying", c.Server.Listen, err)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(5 * time.Second):
+			}
+			ln, err = net.Listen("tcp", c.Server.Listen)
+		}
 		s.Log.Printf("management pages on http://%s", c.Server.Listen)
-		if err := hs.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		if err := hs.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 			s.Log.Printf("management pages: %v", err)
-			stop()
 		}
 	}()
 	go func() { <-ctx.Done(); hs.Shutdown(context.Background()) }()
@@ -160,6 +174,7 @@ func runPlayer(args []string) {
 	fs := flag.NewFlagSet("player", flag.ExitOnError)
 	cfgPath := fs.String("config", "rbm.json", "config file")
 	worker := fs.Bool("worker", false, "run the player itself (started by the supervisor)")
+	background := fs.Bool("background", false, "no console window (how the start-up task runs it)")
 	fs.Parse(args)
 	c, err := loadConfig(*cfgPath)
 	fail(err)
@@ -172,6 +187,10 @@ func runPlayer(args []string) {
 		return
 	}
 	setupLogging(c, "supervisor")
+	if *background {
+		// No console window for a presenter to close, which would stop the player.
+		hideConsole()
+	}
 	exe, err := os.Executable()
 	fail(err)
 	kiosk := c.Player.Kiosk
@@ -188,7 +207,8 @@ func runPlayer(args []string) {
 	ctx, stop := signalContext()
 	defer stop()
 	fail(supervise.Run(ctx, supervise.Options{Worker: []string{exe, "player", "--config", c.path, "--worker"}, Kiosk: kiosk,
-		Log: log.New(logOut, "rbm supervisor ", log.LstdFlags)}))
+		Background: *background,
+		Log:        log.New(logOut, "rbm supervisor ", log.LstdFlags)}))
 }
 
 func runPlayerWorker(c *Config) {
