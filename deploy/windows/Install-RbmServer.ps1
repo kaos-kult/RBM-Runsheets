@@ -138,6 +138,16 @@ $au = "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU"
 New-Item -Path $au -Force | Out-Null
 Set-ItemProperty $au NoAutoRebootWithLoggedOnUsers 1 -Type DWord
 Done "never sleeps; Windows Update won't restart it while someone is signed in"
+# Windows time: the service is often set to start only on demand, so the clock drifts.
+# The player corrects for its offset from the NUC anyway (design 13), but logs and
+# reports are easier to trust with a synchronised clock.
+Set-Service w32time -StartupType Automatic
+Start-Service w32time -ErrorAction SilentlyContinue
+w32tm /config /manualpeerlist:"0.au.pool.ntp.org,0x8 1.au.pool.ntp.org,0x8 time.windows.com,0x8" /syncfromflags:manual /update | Out-Null
+w32tm /resync /force | Out-Null
+if ((w32tm /query /status) -match "Local CMOS Clock|Free-running") { Warn "Windows time couldn't reach a time server yet (UDP 123 to the internet). It keeps trying." }
+else { Done "Windows time synchronised" }
+
 
 Step 8 "Start"
 Start-ScheduledTask -TaskName "RBM Server"

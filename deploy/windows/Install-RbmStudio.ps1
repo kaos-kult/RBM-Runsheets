@@ -156,6 +156,16 @@ powercfg /hibernate off | Out-Null
 powercfg /setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0 | Out-Null
 powercfg /setdcvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0 | Out-Null
 powercfg /setactive SCHEME_CURRENT | Out-Null
+# Windows time: the service is often set to start only on demand, so the clock drifts.
+# The player corrects for its offset from the NUC anyway (design 13), but logs and
+# reports are easier to trust with a synchronised clock.
+Set-Service w32time -StartupType Automatic
+Start-Service w32time -ErrorAction SilentlyContinue
+w32tm /config /manualpeerlist:"0.au.pool.ntp.org,0x8 1.au.pool.ntp.org,0x8 time.windows.com,0x8" /syncfromflags:manual /update | Out-Null
+w32tm /resync /force | Out-Null
+if ((w32tm /query /status) -match "Local CMOS Clock|Free-running") { Warn "Windows time couldn't reach a time server yet (UDP 123 to the internet). It keeps trying." }
+else { Done "Windows time synchronised" }
+
 Done "never sleeps, screen stays on, USB power saving off"
 
 Step 8 "Windows Update"
