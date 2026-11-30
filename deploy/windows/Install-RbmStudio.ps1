@@ -85,7 +85,7 @@ $cred = $null
 if (-not (Get-LocalUser -Name $StudioUser -ErrorAction SilentlyContinue)) {
     $cred = Get-Credential -UserName $StudioUser -Message "Choose a password for the studio account (a standard, non-admin account)"
     New-LocalUser -Name $StudioUser -Password $cred.Password -PasswordNeverExpires -UserMayNotChangePassword `
-        -Description "Signs in automatically to run the RBM studio screen" | Out-Null
+        -Description "Runs the RBM studio screen" | Out-Null
     Add-LocalGroupMember -Group "Users" -Member $StudioUser -ErrorAction SilentlyContinue
     Done "created $StudioUser (standard user)"
 } else { Done "$StudioUser exists" }
