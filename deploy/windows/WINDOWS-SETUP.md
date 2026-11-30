@@ -40,6 +40,7 @@ Set-ExecutionPolicy -Scope Process Bypass
    .\Install-RbmServer.ps1 -ListenAddress 10.0.1.5 -ManagementSubnet 10.0.1.0/24,10.8.0.0/24 -OffsiteBackupDir \\nas\rbm-backup
    ```
 
+   - `-ManagementSubnet` lists who may open the management pages. At RBM that's `10.1.2.0/24,10.89.1.0/24,100.64.0.0/10`: the management VLAN, WireGuard, and Tailscale. The station's PCs run Tailscale, and a PC with Tailscale on may reach the NUC through it, arriving from its 100.x address; without that range the pages just time out.
    - It asks for a password for the `rbm-svc` account, which the server runs as.
    - It prints the ntfy topic. Subscribe to it on your phone straight away.
    - Optional: add `-HeartbeatUrl https://hc-ping.com/<uuid>` (a free healthchecks.io check) so you're told if the NUC itself stops (design 11).
