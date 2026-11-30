@@ -5,3 +5,4 @@
 /deploy/windows/rbm.exe
 # Real station data from the register: kept private. The public sample is station-sample.json.
 /testdata/station.json
+.DS_Store
