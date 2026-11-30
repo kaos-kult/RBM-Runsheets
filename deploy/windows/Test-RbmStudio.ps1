@@ -45,9 +45,11 @@ Check "rbm.json is this studio's paired file" {
 Check "Defender skips C:\RBM" { (Get-MpPreference).ExclusionPath -contains $InstallDir } "Add-MpPreference -ExclusionPath $InstallDir"
 
 Write-Host "Starting by itself"
-Check "the $StudioUser account exists and isn't an administrator" {
-    (Get-LocalUser $StudioUser) -and -not (Get-LocalGroupMember Administrators | Where-Object { $_.Name -like "*\$StudioUser" })
-} "Install-RbmStudio.ps1 creates it"
+Check "the $StudioUser account exists" { Get-LocalUser $StudioUser -ErrorAction Stop } "Install-RbmStudio.ps1 creates it"
+# An existing account the studio already uses may be an administrator; that's allowed, but worth knowing.
+if (Get-LocalGroupMember Administrators -ErrorAction SilentlyContinue | Where-Object { $_.Name -like "*\$StudioUser" }) {
+    Write-Host ("  NOTE  {0} is an administrator, so presenters signed in as it can change Windows settings" -f $StudioUser) -ForegroundColor Yellow
+}
 Check "signs in as $StudioUser automatically" {
     $wl = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"
     (Reg $wl AutoAdminLogon) -eq "1" -and (Reg $wl DefaultUserName) -eq $StudioUser
