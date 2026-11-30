@@ -189,7 +189,7 @@ if ($browsers) { Done ("the studio screen will open in " + (Split-Path -Leaf @($
 else { Warn "No Brave, Chrome or Edge installed for all users. If Brave is installed only for the $StudioUser account that's fine; otherwise install one." }
 
 Step 10 "Check"
-& (Join-Path $InstallDir "Test-RbmStudio.ps1") -Studio $Studio -NucAddress $NucAddress -SkipRunningChecks
+& (Join-Path $InstallDir "Test-RbmStudio.ps1") -Studio $Studio -NucAddress $NucAddress -StudioUser $StudioUser -InstallDir $InstallDir -SkipRunningChecks
 Write-Host ""
 Write-Host "Restart the PC. It should sign in as $StudioUser and open the studio screen by itself." -ForegroundColor White
 Write-Host "Then run Test-RbmStudio.ps1 again (as administrator) for the full check, including sound." -ForegroundColor White
