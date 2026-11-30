@@ -11,15 +11,16 @@
   interrupt a show (R49):
     1. copies rbm.exe and this studio's rbm.json to C:\RBM
     2. creates the standard (non-admin) "Studio" account and signs it in automatically
-    3. starts the player when Studio signs in; it supervises itself and keeps Edge
-       open in kiosk mode
+    3. starts the player when Studio signs in; it supervises itself and keeps the
+       studio screen open (Brave, Chrome or Edge, in its own browser profile;
+       full screen, or a normal window with -Screen window)
     4. re-applies the Studio account's settings at every sign-in: no Windows sounds,
        no notifications, volume 100% and unmuted
     5. lets in only the NUC and the other studio PC, on TCP 8710, on every network profile
     6. excludes C:\RBM from Defender scanning
     7. never sleeps, no screen-off, no USB power saving
     8. Windows Update: installs at 03:00, never restarts while Studio is signed in
-    9. Edge: no first-run screens; no Windows start-up sound
+    9. no Windows start-up sound (and no Edge first-run screens, if Edge is there)
    10. runs Test-RbmStudio.ps1 to check everything
 
 .EXAMPLE
@@ -34,7 +35,12 @@ param(
     [string] $PeerAddress = "",
     # The file `rbm pair` printed for this studio.
     [string] $PairConfig = (Join-Path $PSScriptRoot "rbm.json"),
+    # The account the player runs in. Use the account the studio PC already signs in to (e.g. RBM)
+    # if presenters use it for other things; the default creates a dedicated standard account.
     [string] $StudioUser = "Studio",
+    # How the studio screen opens: "kiosk" (full screen) or "window" (a normal window that can be
+    # moved and minimised, for a PC presenters also use for other things).
+    [ValidateSet("kiosk", "window")] [string] $Screen = "kiosk",
     # Leave automatic sign-in off (not recommended: after a restart nobody would bring the player back).
     [switch] $NoAutoLogon,
     [string] $InstallDir = "C:\RBM",
@@ -75,6 +81,7 @@ SetProp $p "listen" ":8710"
 SetProp $p "uiListen" "127.0.0.1:8711"
 SetProp $p "audio" "default"
 SetProp $p "dataDir" "data"
+SetProp $p "screen" $Screen
 if ($PeerAddress -ne "") { SetProp $p "peerAddress" "${PeerAddress}:8710" }
 # Plain UTF-8 without a byte-order mark (Windows PowerShell's -Encoding UTF8 adds one).
 [IO.File]::WriteAllText($config, ($cfg | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
@@ -166,14 +173,20 @@ Done "installs at 03:00; never restarts while Studio is signed in"
 Warn "These are Windows Pro/Enterprise policies. On Windows Home they may be ignored: check Settings > Windows Update."
 Warn "Updates that need a restart wait for one. Restart the PC by hand in a quiet hour every few weeks."
 
-Step 9 "Edge and start-up sound"
+Step 9 "Start-up sound and browser"
 $edge = "HKLM:\SOFTWARE\Policies\Microsoft\Edge"
 New-Item -Path $edge -Force | Out-Null
 Set-ItemProperty $edge HideFirstRunExperience 1 -Type DWord
 $boot = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\LogonUI\BootAnimation"
 New-Item -Path $boot -Force | Out-Null
 Set-ItemProperty $boot DisableStartupSound 1 -Type DWord
-Done "no Edge first-run screens; no Windows start-up sound"
+Done "no Windows start-up sound"
+$browsers = @("$env:ProgramFiles\BraveSoftware\Brave-Browser\Application\brave.exe",
+    "${env:ProgramFiles(x86)}\BraveSoftware\Brave-Browser\Application\brave.exe",
+    "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ }
+if ($browsers) { Done ("the studio screen will open in " + (Split-Path -Leaf @($browsers)[0]) + " ($Screen)") }
+else { Warn "No Brave, Chrome or Edge installed for all users. If Brave is installed only for the $StudioUser account that's fine; otherwise install one." }
 
 Step 10 "Check"
 & (Join-Path $InstallDir "Test-RbmStudio.ps1") -Studio $Studio -NucAddress $NucAddress -SkipRunningChecks

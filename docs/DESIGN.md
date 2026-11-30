@@ -298,7 +298,7 @@ Sheets list items per hour, not per break, so the top of the sheet corresponds t
 ### 6.1 Process
 - **One program, self-supervising.** `rbm player` is started at logon (Task Scheduler on Windows, in the signed-in session; a systemd user service on the future Linux kiosk). It starts as a small **supervisor** that runs the actual player as a child process:
   - **Player exits or crashes:** the supervisor restarts it within 2 seconds.
-  - **Edge:** the supervisor also launches Edge in kiosk mode, and relaunches it if it is closed (for example by Alt+F4, which exits `--kiosk`).
+  - **Browser:** the supervisor also opens the studio screen in the first Chromium browser it finds (Brave, Chrome, then Edge; the studio PCs have Brave only), and reopens it if it is closed (for example by Alt+F4). It uses its own browser profile (`C:\RBM\data\browser`), apart from presenters' everyday browsing; sharing a profile would hand the page to an already-open browser as a new tab. `screen` in `rbm.json` chooses **kiosk** (full screen, the default) or **window** (a normal window that can be moved and minimised, for a PC presenters also use for other things).
   - **Restart logging:** each restart is logged and reported to the server as an event.
 
   The server role uses the same supervisor.
@@ -308,7 +308,7 @@ Sheets list items per hour, not per break, so the top of the sheet corresponds t
   - the **local store**;
   - the **sync endpoint** (`:8710`, on the presenter VLAN interface);
   - the **studio screen** (`127.0.0.1:8711`).
-- **The browser only displays.** It shows the screen in kiosk mode (Edge `--kiosk --no-first-run` on Windows, with Edge policies that hide the first-run and "restore pages" prompts; Chromium or Firefox kiosk on Linux) and holds no state. Reloading or crashing the browser doesn't stop audio, and the screen reconnects and catches up (live state via Server-Sent Events).
+- **The browser only displays.** It shows the screen full screen or in a window (a Chromium browser with its own profile, `--no-first-run`, no "restore pages" prompt; Chromium or Firefox kiosk on Linux) and holds no state. Reloading or crashing the browser doesn't stop audio, and the screen reconnects and catches up (live state via Server-Sent Events).
 - **Logging is written before sound starts.** A *start* record is written and flushed before each item plays, and an *end* record after it finishes or is stopped. If the player crashes mid-item, the next start logs that item as **not completed**. Only a completed play counts toward the quota (R5).
 - **Audio clock.** The audio engine's own sample counter drives the countdown, so the countdown matches what is actually on air.
 
@@ -609,19 +609,19 @@ C:\RBM\                    (anywhere; copy the whole folder to move or back up)
 | Machine | How it runs |
 |---|---|
 | NUC (server, **Windows 11**) | `rbm.exe server`, started by Task Scheduler **at system start-up, whether or not anyone is signed in**, under a dedicated local account. The task is created from an exported XML in the runbook, with every default that could stop it switched off: no 3-day time limit, runs on battery, never stopped when idle. The program supervises itself (6.1). It needs no extra software and no Windows service code. It listens on the management interface, port 8700, with a Windows Firewall rule allowing that port from the management VLAN only. It shares the NUC with its remote-access role (N4): about 50 MB of memory and near-zero idle CPU expected. |
-| Studio PCs (Windows) | Player started at logon by Task Scheduler (exported XML, same settings as the NUC), in the signed-in session so it uses that session's default sound output. The supervisor opens Edge in kiosk mode at `http://127.0.0.1:8711`. Windows Firewall allows inbound TCP 8710 from the NUC's address and the other studio PC only (7.4), **on all network profiles**. |
+| Studio PCs (Windows) | Player started at logon by Task Scheduler (exported XML, same settings as the NUC), in the signed-in session so it uses that session's default sound output. The supervisor opens the studio screen (Brave, Chrome or Edge, full screen or in a window) at `http://127.0.0.1:8711`. Windows Firewall allows inbound TCP 8710 from the NUC's address and the other studio PC only (7.4), **on all network profiles**. |
 | Studio PCs (future Linux kiosk) | A systemd user service for the player, and a kiosk session (e.g. `cage` + Chromium). Same folder, Linux copy of the program. |
 
 ### 15.2a Studio PC set-up checklist
 There is no fallback (R45), so each studio PC is set up so that Windows itself can't interrupt a show. Every item is in the runbook, with a script that applies and checks it:
-- **Automatic sign-in** to a dedicated local "Studio" account, so the player and Edge come back by themselves after any restart.
+- **Automatic sign-in**, so the player and the screen come back by themselves after any restart. By default to a dedicated standard "Studio" account; a studio PC that already signs in to its own account (Studio B signs in to "RBM") uses that one instead (`-StudioUser`), so presenters keep everything else on it.
 - **Windows Update:** active hours 06:00–02:00, no automatic restart while signed in, and updates installed in a 02:00–05:00 window.
 - **Silence:** Windows sound scheme set to *No Sounds*, notifications and Focus prompts off. The desk channel is the default output, so any system sound would go to air.
 - **One sound output:** any other playback device, such as the monitor's HDMI or DisplayPort audio, is disabled, so Windows can't switch to it (for example when a monitor is swapped). This is done by hand (Sound settings, or the display audio device in Device Manager) and checked in stage 3. The player's device-name alert still catches a later change.
 - **Power:** sleep, screen-off and USB selective suspend all off.
 - **Volume:** Windows master volume fixed at 100% and unmuted. The player checks it on every sync, and if someone changes it you get an alert and the screen shows "Windows volume changed".
 - **Defender and SmartScreen:** there's no code-signing certificate (checked 28 Nov 2026), so `rbm.exe` gets a Defender exclusion for `C:\RBM\`, with the downloaded-file block removed, so it isn't quarantined or blocked.
-- **Edge:** policies to hide the first-run experience and the "restore pages" prompt.
+- **Browser:** the screen runs in its own browser profile with first-run and "restore pages" prompts off (command-line switches, so it works with Brave, which the studio PCs use).
 
 The NUC gets the same Windows Update, power and Defender settings.
 
@@ -666,7 +666,7 @@ internal/breaks/      break builder (pure): sponsorship, due rules, promos, orde
 internal/audio/       decode (mp3/wav), loudness (BS.1770), engine (oto, player only)
 internal/store/       SQLite access + migrations (server and player schemas)
 internal/sync/        protocol, HMAC signing, server client, player endpoint, studio-to-studio exchange
-internal/supervise/   supervisor: restarts the worker, launches and relaunches Edge
+internal/supervise/   supervisor: restarts the worker, opens and reopens the studio screen
 internal/web/mgmt/    management pages
 internal/web/studio/  studio screen + live state stream
 internal/report/      CSV, printable report pages, weekly report
@@ -724,7 +724,7 @@ Reading the run sheets is a one-off migration, so it wasn't rebuilt in Go.
    - zero hours over 300 s;
    - with up to 10% of programmes missed, at least 98% of Target and Contracted quotas delivered within their recovery period;
    - every undelivered play reported with a reason.
-4. **Player soak test** on a Windows PC for 7 days with scripted breaks and button presses. Pass criteria: stable memory, no audio glitches, and a clean log chain. Includes pulling the network, unplugging the audio device, killing the player and Edge, and changing the PC clock by several minutes. Runs in **test mode**.
+4. **Player soak test** on a Windows PC for 7 days with scripted breaks and button presses. Pass criteria: stable memory, no audio glitches, and a clean log chain. Includes pulling the network, unplugging the audio device, killing the player and the browser, and changing the PC clock by several minutes. Runs in **test mode**.
 5. **Studio usability check** with at least four real presenters, including the least confident with computers, using one-line tasks such as "Take a 3-minute break", "Play your show ID", "Switch to manual" and "Stop the break now". The screen ships only when each task succeeds without help.
 
 ---

@@ -51,8 +51,12 @@ type PlayerConfig struct {
 	UIListen string `json:"uiListen"`
 	// Audio is "default" (the PC's default output) or "none" (testing).
 	Audio string `json:"audio"`
-	// Kiosk starts the browser full screen. Empty uses Edge on Windows and
-	// no browser elsewhere; ["none"] turns it off.
+	// Screen is how the studio screen opens on Windows: "kiosk" (full screen,
+	// the default) or "window" (a normal window that can be moved and
+	// minimised, for a PC presenters also use for other things).
+	Screen string `json:"screen"`
+	// Kiosk overrides the browser command entirely. Empty finds Brave, Chrome
+	// or Edge on Windows and opens no browser elsewhere; ["none"] turns it off.
 	Kiosk []string `json:"kiosk"`
 }
 
@@ -172,8 +176,11 @@ func runPlayer(args []string) {
 	fail(err)
 	kiosk := c.Player.Kiosk
 	if len(kiosk) == 0 && runtime.GOOS == "windows" {
-		kiosk = []string{`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`, "--kiosk", "http://" + c.Player.UIListen,
-			"--edge-kiosk-type=fullscreen", "--no-first-run", "--disable-session-crashed-bubble"}
+		if b := findBrowser(); b != "" {
+			kiosk = screenCommand(b, "http://"+c.Player.UIListen, filepath.Join(c.Player.DataDir, "browser"), c.Player.Screen)
+		} else {
+			log.Printf("no Brave, Chrome or Edge found: the studio screen won't open by itself (open http://%s)", c.Player.UIListen)
+		}
 	}
 	if len(kiosk) == 1 && kiosk[0] == "none" {
 		kiosk = nil
@@ -400,4 +407,45 @@ func runAudioCheck(args []string) {
 		os.Exit(1)
 	}
 	fmt.Println("OK")
+}
+
+// findBrowser returns the first Chromium-based browser installed: Brave,
+// Chrome, then Edge, system-wide or for this user only.
+func findBrowser() string {
+	var roots []string
+	for _, v := range []string{"ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"} {
+		if d := os.Getenv(v); d != "" {
+			roots = append(roots, d)
+		}
+	}
+	for _, rel := range []string{
+		`BraveSoftware\Brave-Browser\Application\brave.exe`,
+		`Google\Chrome\Application\chrome.exe`,
+		`Microsoft\Edge\Application\msedge.exe`,
+	} {
+		for _, r := range roots {
+			if p := filepath.Join(r, rel); fileExists(p) {
+				return p
+			}
+		}
+	}
+	return ""
+}
+
+func fileExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir()
+}
+
+// screenCommand opens the studio screen in its own browser profile, apart
+// from anyone's everyday browsing. Sharing a profile would hand the page to
+// an already-open browser as a new tab, and the supervisor would keep
+// "reopening" it (design 6.1).
+func screenCommand(browser, url, profile, mode string) []string {
+	cmd := []string{browser, "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check",
+		"--disable-session-crashed-bubble", "--hide-crash-restore-bubble"}
+	if mode == "window" {
+		return append(cmd, "--app="+url, "--window-size=1280,1024")
+	}
+	return append(cmd, "--kiosk", url, "--edge-kiosk-type=fullscreen")
 }

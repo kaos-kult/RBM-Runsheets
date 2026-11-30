@@ -79,6 +79,10 @@ Set-ExecutionPolicy -Scope Process Bypass
    ```
 
    `-PeerAddress` is the *other* studio PC. The script asks for a password for the standard `Studio` account and makes it sign in automatically. See the script's opening comment for the full list of what it changes.
+
+   - **If the PC already signs in to an account presenters use** (Studio B signs in to `RBM`), add `-StudioUser RBM`. The player then runs in that account and nothing else on the PC changes; it asks for that account's password for the automatic sign-in.
+   - **If presenters use the PC for other things,** add `-Screen window` so the studio screen opens as a normal window they can move and minimise, rather than full screen.
+   - The screen opens in Brave, Chrome or Edge, whichever is installed, in its own browser profile.
 3. Turn off every sound output except the desk channel, especially the monitor's HDMI or DisplayPort audio. Otherwise Windows can switch to it, for example when a monitor is swapped, and breaks go to the monitor instead of air. In **Settings > System > Sound**, choose each extra output and select **Don't allow**. If one keeps coming back, disable its display audio device (for example "Intel Display Audio" or "NVIDIA High Definition Audio") in Device Manager, under **Sound, video and game controllers**.
 4. Restart the PC. It should sign in as Studio and open the studio screen full screen.
 5. Sign in as an administrator, using Switch user, and run:
@@ -103,7 +107,7 @@ Keep the desk channel closed and the player in test mode. Check each item:
 - [ ] Set the Windows volume to 50%: the screen says so within 30 seconds, and you get an alert.
 - [ ] Plug in a headset so Windows switches output: you get an alert that the sound output changed. Unplug it, then re-run `Test-RbmStudio.ps1` and check "only one sound output" still passes.
 - [ ] End the `rbm.exe` process in Task Manager: the player and screen come back within a few seconds. Do this 4 times in an hour and you get an alert.
-- [ ] Close Edge (Alt+F4): it reopens.
+- [ ] Close the studio screen (Alt+F4): it reopens within a few seconds, in its own window, not as a tab in anyone's Brave.
 - [ ] Set the PC clock 3 minutes wrong: sync carries on, and you get one alert giving the difference.
 - [ ] With both studios set up: play sponsorship in one, then open the other in the same clock hour. Its "Sponsorship this hour" includes the first studio's. While Studio B is on the management VLAN: from Studio B to Studio A this takes about 5 seconds, from Studio A to Studio B up to about 2 minutes.
 

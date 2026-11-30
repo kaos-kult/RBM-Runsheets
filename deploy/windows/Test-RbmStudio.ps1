@@ -86,14 +86,21 @@ Check "only one sound output is enabled (e.g. monitor HDMI audio is disabled)" {
     $outs | ForEach-Object { Write-Host ("        output: {0}" -f $_.FriendlyName) }
     $outs.Count -eq 1
 } "Settings > System > Sound > the extra output (e.g. the monitor) > Don't allow; or disable the display audio device in Device Manager"
-Check "Edge first-run screens off" { (Reg "HKLM:\SOFTWARE\Policies\Microsoft\Edge" HideFirstRunExperience) -eq 1 } "re-run Install-RbmStudio.ps1"
+Check "Brave, Chrome or Edge is installed for the studio screen" {
+    @("$env:ProgramFiles\BraveSoftware\Brave-Browser\Application\brave.exe", "${env:ProgramFiles(x86)}\BraveSoftware\Brave-Browser\Application\brave.exe",
+      "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe") |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+} "install Brave (or Chrome) for all users"
 
 if (-not $SkipRunningChecks) {
     Write-Host "Running now (sign in as $StudioUser first, then run this as administrator)"
     Check "the player is running" { Get-Process rbm -ErrorAction Stop } "check Task Scheduler > RBM Studio Player > History, and C:\RBM\logs"
     Check "the studio screen answers" { (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8711/state -TimeoutSec 5).StatusCode -eq 200 } "see C:\RBM\logs"
     Check "the sync port is listening" { Get-NetTCPConnection -LocalPort 8710 -State Listen -ErrorAction Stop } "see C:\RBM\logs"
-    Check "Edge kiosk is open" { Get-Process msedge -ErrorAction Stop } "the player opens it within a few seconds of starting"
+    Check "the studio screen is open in its own browser window" {
+        Get-CimInstance Win32_Process -Filter "Name='brave.exe' OR Name='chrome.exe' OR Name='msedge.exe'" |
+            Where-Object { $_.CommandLine -like "*127.0.0.1:8711*" } | Select-Object -First 1
+    } "the player opens it within a few seconds of starting; see C:\RBM\logs"
     Check "studio settings applied at sign-in" {
         $l = Get-Content "C:\RBM\logs\studio-settings.log" -Tail 6 -ErrorAction Stop
         ($l -match "No Sounds") -and ($l -match "volume 100%")
