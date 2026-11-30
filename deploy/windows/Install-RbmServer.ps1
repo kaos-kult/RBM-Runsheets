@@ -101,6 +101,21 @@ if (-not (Get-LocalUser -Name $ServiceUser -ErrorAction SilentlyContinue)) {
 }
 icacls $InstallDir /grant "${ServiceUser}:(OI)(CI)M" /T /Q | Out-Null
 Done "$ServiceUser can write to $InstallDir"
+# A start-up task that runs "whether signed in or not" signs its account in as a
+# batch job. Windows only lets administrators and a few groups do that by default,
+# and otherwise refuses silently (error 0x80070569), so grant the right.
+$sid = (New-Object Security.Principal.NTAccount $ServiceUser).Translate([Security.Principal.SecurityIdentifier]).Value
+$tmp = Join-Path $env:TEMP "rbm-rights"
+secedit /export /cfg "$tmp.cfg" /areas USER_RIGHTS | Out-Null
+$line = (Select-String -Path "$tmp.cfg" -Pattern '^SeBatchLogonRight' | Select-Object -First 1).Line
+if ($line -notmatch [regex]::Escape("*$sid")) {
+    if (-not $line) { $line = "SeBatchLogonRight = *S-1-5-32-544" }
+    $inf = "[Unicode]`r`nUnicode=yes`r`n[Version]`r`nsignature=`"`$CHICAGO`$`"`r`nRevision=1`r`n[Privilege Rights]`r`n$line,*$sid`r`n"
+    [IO.File]::WriteAllText("$tmp.inf", $inf, [Text.Encoding]::Unicode)
+    secedit /configure /db "$tmp.sdb" /cfg "$tmp.inf" /areas USER_RIGHTS /quiet | Out-Null
+}
+Remove-Item "$tmp.cfg", "$tmp.inf", "$tmp.sdb" -ErrorAction SilentlyContinue
+Done "$ServiceUser may run as a start-up task (log on as a batch job)"
 if ($OffsiteBackupDir -like "\\*") {
     Warn "Make sure $ServiceUser (or this PC's account) can write to $OffsiteBackupDir."
 }
