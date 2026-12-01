@@ -207,8 +207,8 @@ func runPlayer(args []string) {
 	ctx, stop := signalContext()
 	defer stop()
 	fail(supervise.Run(ctx, supervise.Options{Worker: []string{exe, "player", "--config", c.path, "--worker"}, Kiosk: kiosk,
-		Background: *background,
-		Log:        log.New(logOut, "rbm supervisor ", log.LstdFlags)}))
+		Background: *background, KeepRestored: screenTitle(kiosk),
+		Log: log.New(logOut, "rbm supervisor ", log.LstdFlags)}))
 }
 
 func runPlayerWorker(c *Config) {
@@ -465,7 +465,16 @@ func screenCommand(browser, url, profile, mode string) []string {
 	cmd := []string{browser, "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check",
 		"--disable-session-crashed-bubble", "--hide-crash-restore-bubble"}
 	if mode == "window" {
-		return append(cmd, "--app="+url, "--window-size=1280,1024")
+		return append(cmd, "--app="+url, "--start-maximized", "--window-size=1920,1080")
 	}
 	return append(cmd, "--kiosk", url, "--edge-kiosk-type=fullscreen")
+}
+
+// screenTitle is the studio screen's window title when the player opens the
+// screen itself (empty when no browser is opened, so nothing is watched).
+func screenTitle(kiosk []string) string {
+	if len(kiosk) == 0 {
+		return ""
+	}
+	return "RBM studio" // the page's <title> (internal/player/studio.html)
 }

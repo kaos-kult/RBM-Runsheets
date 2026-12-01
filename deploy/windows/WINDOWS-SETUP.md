@@ -82,7 +82,7 @@ Set-ExecutionPolicy -Scope Process Bypass
    `-PeerAddress` is the *other* studio PC. The script asks for a password for the standard `Studio` account and makes it sign in automatically. See the script's opening comment for the full list of what it changes.
 
    - **If the PC already signs in to an account presenters use** (Studio B signs in to `RBM`), add `-StudioUser RBM`. The player then runs in that account and nothing else on the PC changes; it asks for that account's password for the automatic sign-in.
-   - **If presenters use the PC for other things,** add `-Screen window` so the studio screen opens as a normal window they can move and minimise, rather than full screen.
+   - **If presenters use the PC for other things,** add `-Screen window` so the studio screen opens as a normal, maximised window rather than full screen. Other programs can go in front of it, but it can't be left minimised: the player restores it within two seconds.
    - The screen opens in Brave, Chrome or Edge, whichever is installed, in its own browser profile.
 3. Turn off every sound output except the desk channel, especially the monitor's HDMI or DisplayPort audio. Otherwise Windows can switch to it, for example when a monitor is swapped, and breaks go to the monitor instead of air. In **Settings > System > Sound**, choose each extra output and select **Don't allow**. If one keeps coming back, disable its display audio device (for example "Intel Display Audio" or "NVIDIA High Definition Audio") in Device Manager, under **Sound, video and game controllers**.
 4. Restart the PC. It should sign in as Studio and open the studio screen full screen.

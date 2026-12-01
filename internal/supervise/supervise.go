@@ -19,6 +19,10 @@ type Options struct {
 	// Background starts the worker without a console window and without
 	// passing on standard output (the supervisor has no console then).
 	Background bool
+	// KeepRestored is the start of the studio screen's window title. While
+	// set, a window with that title that gets minimised is restored within
+	// two seconds (Windows only), so the screen can't be left minimised.
+	KeepRestored string
 }
 
 // Run keeps the worker (and browser) running until ctx ends.
@@ -60,6 +64,22 @@ func Run(ctx context.Context, o Options) error {
 	if len(o.Kiosk) > 0 {
 		wg.Add(1)
 		go keep("kiosk browser", o.Kiosk, 3*time.Second, false) // let the screen server start first
+	}
+	if o.KeepRestored != "" {
+		go func() {
+			t := time.NewTicker(2 * time.Second)
+			defer t.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+					if n := restoreMinimised(o.KeepRestored); n > 0 {
+						o.Log.Printf("studio screen was minimised; restored it")
+					}
+				}
+			}
+		}()
 	}
 	wg.Wait()
 	return nil

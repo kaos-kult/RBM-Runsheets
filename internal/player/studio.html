@@ -8,7 +8,7 @@
    only signal, nothing flashes faster than once a second, calm during a break,
    and every animation stops if Windows asks for reduced motion.
    No web fonts or downloads: it works offline. Georgia and Bahnschrift ship with Windows.
-   The screen is laid out at 1280x1024 and scaled to fit the window. */
+   The screen is laid out at 1920x1080 (a 1080p monitor) and scaled to fit the window. */
 :root {
   --walnut:#4a2a17; --walnut2:#2e180b; --brass:#c9a227; --brass-hi:#f4dc8a; --brass-lo:#7a5c12;
   --ivory:#f3e7c9; --ivory-lo:#cdbb92; --ink:#2a1a0e; --cream:#fbf3dc; --glow:#ffcf6b; --amber:#ffb347; --red:#c0221a;
@@ -20,7 +20,7 @@ body.manual { --eye:#7cc4ff; --eye-deep:#1c4f86; }         /* blue = Manual */
 * { box-sizing:border-box; }
 html, body { margin:0; height:100%; }
 body { background:#120a05; overflow:hidden; font-family:var(--sans); color:var(--cream); }
-#stage { width:1280px; height:1024px; position:absolute; left:50%; top:50%; transform-origin:center; }
+#stage { width:1920px; height:1080px; position:absolute; left:50%; top:50%; transform-origin:center; }
 button { font:inherit; cursor:pointer; }
 button:disabled { opacity:.4; cursor:default; }
 
@@ -48,7 +48,7 @@ body.test #testband { display:block; }
 #volwarn { background:linear-gradient(90deg, #6b3a00, var(--amber), #6b3a00); color:#111; }
 
 /* ---------- top: tuning dial and brass plate ---------- */
-.top { display:grid; grid-template-columns:1fr 300px; gap:16px; flex:none; }
+.top { display:grid; grid-template-columns:1fr 360px; gap:16px; flex:none; }
 .dial { position:relative; border-radius:18px; overflow:hidden; padding:8px 24px 10px; min-width:0;
   background:radial-gradient(120% 140% at 50% 120%, #ffe7a3, #f3b44a 40%, #8a4b12 85%);
   box-shadow:inset 0 0 0 4px var(--brass), inset 0 0 0 7px #3a220e, inset 0 0 40px rgba(80,30,0,.7), 0 0 40px rgba(255,170,60,.35); }
@@ -87,7 +87,7 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
 #foot { font:600 13px/1.1 var(--sans); text-align:center; color:#3b2405; min-height:14px; }
 
 /* ---------- middle ---------- */
-.middle { position:relative; flex:1; min-height:0; display:grid; grid-template-columns:770px 1fr; gap:16px; }
+.middle { position:relative; flex:1; min-height:0; display:grid; grid-template-columns:1080px 1fr; gap:18px; }
 .panel { position:relative; border-radius:18px; padding:12px 20px; background:linear-gradient(180deg, #2b190c, #1c0f06);
   box-shadow:inset 0 0 0 3px var(--brass-lo), inset 0 2px 12px rgba(0,0,0,.8); color:var(--cream); }
 .panel h4 { margin:0 0 8px; font:700 16px var(--sans); letter-spacing:.18em; text-transform:uppercase; color:var(--brass-hi); }
@@ -157,7 +157,7 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
 .idlemsg { flex:1; display:flex; align-items:center; justify-content:center; text-align:center; font:700 30px var(--serif); color:var(--ivory-lo); padding:20px; }
 
 .buttons { display:flex; flex-wrap:wrap; gap:10px; }
-.buttons button { font:600 19px/1.15 var(--sans); padding:8px 16px; min-height:64px; border-radius:30px; color:var(--ink); text-align:center;
+.buttons button { font:600 21px/1.15 var(--sans); padding:8px 18px; min-height:64px; border-radius:30px; color:var(--ink); text-align:center;
   border:2px solid var(--brass); background:linear-gradient(180deg, #fffdf4, var(--ivory) 55%, var(--ivory-lo)); box-shadow:0 4px 0 #7a6440, 0 6px 10px rgba(0,0,0,.5); }
 .buttons button small { display:block; font-size:14px; color:#6b4a1a; }
 .buttons button:active:not(:disabled) { transform:translateY(3px); box-shadow:0 1px 0 #7a6440; }
@@ -169,7 +169,7 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
   background:linear-gradient(180deg, #2b190c, #1c0f06); box-shadow:inset 0 0 0 3px var(--brass-lo); }
 #safety .label { flex:none; width:118px; font:800 22px/1.1 var(--serif); color:var(--glow); letter-spacing:.08em; text-transform:uppercase; }
 #safetyBtns { flex:1; display:flex; gap:10px; min-width:0; }
-#safetyBtns button { flex:1; min-width:0; height:76px; font:700 20px/1.15 var(--sans); border-radius:16px; color:#2a1003; padding:4px 8px;
+#safetyBtns button { flex:1; min-width:0; height:80px; font:700 22px/1.15 var(--sans); border-radius:16px; color:#2a1003; padding:4px 8px;
   border:2px solid #8a5a10; background:linear-gradient(180deg, #ffe6a8, #f2b544 55%, #b97a12); box-shadow:0 5px 0 #6b4508, 0 8px 12px rgba(0,0,0,.5); }
 #safetyBtns button.fire { color:#fff; border-color:#5e0d08; background:linear-gradient(180deg, #e2554a, #b3241b 55%, #7a120c); box-shadow:0 5px 0 #4a0905, 0 8px 12px rgba(0,0,0,.5); }
 #safetyBtns button:active { transform:translateY(4px); }
@@ -179,31 +179,31 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
 .overlay.show { display:flex; }
 /* Solid: nothing from the idle screen may show through behind the countdown. */
 #breakbox { background:radial-gradient(70% 80% at 50% 55%, #3a1e0a, #1a0d05 75%); box-shadow:inset 0 0 0 3px var(--brass-lo);
-  display:none; grid-template-columns:1fr 440px 1fr; gap:24px; align-items:center; padding:20px 30px; }
+  display:none; grid-template-columns:1fr 540px 1fr; gap:40px; align-items:center; padding:20px 30px; }
 #breakbox.show { display:grid; }
 #onair { position:absolute; top:16px; left:50%; transform:translateX(-50%); padding:8px 34px; border-radius:12px; white-space:nowrap;
   font:800 32px var(--serif); letter-spacing:.24em; color:#fff4d6; background:#7a0e08;
   box-shadow:0 0 0 4px var(--brass), 0 0 30px rgba(255,60,30,.7), inset 0 0 14px rgba(255,200,120,.5); text-shadow:0 0 10px #ffb070; }
-.side { font-size:23px; min-width:0; overflow-wrap:anywhere; }
+.side { font-size:26px; min-width:0; overflow-wrap:anywhere; }
 .side .tag { display:block; font:700 15px var(--sans); letter-spacing:.2em; text-transform:uppercase; color:var(--brass-hi); }
-.side b { display:block; font:700 31px/1.15 var(--serif); margin:6px 0; }
+.side b { display:block; font:700 36px/1.15 var(--serif); margin:6px 0; }
 #dialcol { display:flex; flex-direction:column; align-items:center; }
-.bigdial { position:relative; width:400px; height:400px; border-radius:50%; margin-top:48px;
+.bigdial { position:relative; width:500px; height:500px; border-radius:50%; margin-top:48px;
   background:radial-gradient(circle, #fff3c4, #f6c35a 45%, #a85a12 80%, #4a2306);
   box-shadow:0 0 0 10px var(--brass), 0 0 0 14px #2a160a, 0 0 70px rgba(255,170,60,.6), inset 0 0 40px rgba(90,30,0,.6); }
-#ring { position:absolute; inset:0; width:400px; height:400px; }
+#ring { position:absolute; inset:0; width:500px; height:500px; }
 #ring circle { fill:none; stroke-width:7; }
 #ring .bg { stroke:rgba(60,25,0,.22); }
 #ring .fg { stroke:#7a2a00; stroke-linecap:round; transform:rotate(-90deg); transform-origin:50% 50%; transition:stroke-dashoffset .25s linear; }
 #count { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
-  font:700 128px/1 var(--serif); color:#2a1003; font-variant-numeric:tabular-nums; }
+  font:700 160px/1 var(--serif); color:#2a1003; font-variant-numeric:tabular-nums; }
 #count small { font:700 20px var(--sans); letter-spacing:.2em; color:#6b2a05; margin-top:8px; }
 #breakbox.soon .bigdial { background:radial-gradient(circle, #fff, #ffd27a 45%, #c0221a 85%, #4a0905); }
 #breakbox.soon #ring .fg { stroke:#5a0905; }
 #soon { margin-top:22px; font:800 26px var(--serif); letter-spacing:.12em; color:var(--amber); text-shadow:0 0 12px rgba(255,170,60,.8); text-align:center; }
 #breakbox.soon #soon { color:#fff; letter-spacing:.2em; animation:blink1 1s steps(2) infinite; }
 @keyframes blink1 { 50% { opacity:.45; } }
-#stopbtn { margin-top:20px; height:130px; width:100%; border-radius:20px; border:none; font:800 38px var(--serif); letter-spacing:.08em; color:#fff;
+#stopbtn { margin-top:20px; height:150px; width:100%; border-radius:20px; border:none; font:800 38px var(--serif); letter-spacing:.08em; color:#fff;
   background:linear-gradient(180deg, #e2554a, #b3241b 55%, #7a120c); box-shadow:0 7px 0 #4a0905, 0 12px 20px rgba(0,0,0,.6); }
 #stopbtn:active { transform:translateY(5px); box-shadow:0 2px 0 #4a0905; }
 #sparks { position:fixed; inset:0; pointer-events:none; z-index:50; }
@@ -324,8 +324,8 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 const RING = 2 * Math.PI * 45;
 $('ringfg').style.strokeDasharray = RING;
 
-// Lay out at 1280x1024 and scale to the window.
-function fit() { const s = Math.min(innerWidth / 1280, innerHeight / 1024);
+// Lay out at 1920x1080 and scale to the window.
+function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080);
   $('stage').style.transform = 'translate(-50%,-50%) scale(' + s + ')'; }
 addEventListener('resize', () => { fit(); moreHint(); }); fit();
 

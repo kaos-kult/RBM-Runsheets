@@ -371,7 +371,7 @@ The "left this hour" line turns amber in the last 15 minutes of the hour (settin
 - **Report a problem** (R46): one tap opens an optional short list (no sound / wrong item / screen frozen / other) and a **Send** button. The report is logged at once, and the server collects it on its next visit.
 
 **Look (decided): a vintage valve radio.** Chosen from two clickable previews (valve radio and cassette deck, kept in `design-previews/`).
-- **Base:** a walnut cabinet. The screen is laid out at 1280×1024 and scaled to fit the window, so nothing scrolls except a button panel with more buttons than fit.
+- **Base:** a walnut cabinet. The screen is laid out at 1920×1080 for the studios' 1080p monitors (changed 1 Dec 2026; it was 1280×1024) and scaled to fit the window, so nothing scrolls except a button panel with more buttons than fit. **It can't be left minimised:** on Windows the player checks every 2 seconds and restores the screen's window if it has been minimised, without bringing it in front of other programs.
 - **Top:** a glowing amber tuning dial with the needle on 89.1, carrying the programme name and hour and the mode sentence beside a lit "magic eye" lamp. **In Manual the whole dial glows cool blue** and the lamp turns blue, so the mode shows from across the room; the word AUTOMATIC or MANUAL is always printed too. A brass plate holds the station badge, the Automatic/Manual switch (the current mode is the key pressed in and lit, green or blue; the other is a raised ivory key to press), Report a problem and the studio/sync line.
 - **Left column:** a needle VU meter for sponsorship this hour (red zone near the target) with the "left this hour" line; the show-start and notice lines; then the break panel: the length and a brass fader with an ivory knob on one row, the "Will play" list, and START BREAK as a cream Bakelite key with a warm valve glowing on it.
 - **"Will play" list:** a two-column numbered list in on-air order, each item with its kind in words (sponsor, notice, promo…) as well as a coloured edge, then anything not in this break and why. It has most of the column's height, and fits a typical break of a dozen items. A longer list scrolls and shows "▼ more – scroll the list", so an item is never silently hidden.
@@ -386,7 +386,7 @@ The "left this hour" line turns amber in the last 15 minutes of the hour (settin
   - every animation stops if Windows asks for reduced motion;
   - no web fonts or downloads (Georgia and Bahnschrift ship with Windows).
 - **Report a problem** sits on the brass plate in the top bar, away from the Play now row.
-- **Accepted exception to the visual rules below (decided):** at 1280×1024 most text is 19–25 px (headings and key controls larger), not 28 px, and the countdown digits are 128 px inside a dial 40% of the screen height. Instant buttons are 64 px tall; the mode lever 56 px and Report a problem 46 px. On larger screens everything scales up. Kept deliberately so the button panels fit without scrolling.
+- **Accepted exception to the visual rules below (decided):** at 1920×1080 most text is 19–26 px (headings and key controls larger), not 28 px, and the countdown digits are 160 px inside a dial 46% of the screen height. Instant buttons are 64 px tall; the mode lever 56 px and Report a problem 46 px. On larger screens everything scales up. Kept deliberately so the button panels fit without scrolling.
 
 **Visual rules (mouse-driven screens, decided).**
 - **Text size:** body text at least 28 px, the countdown at least 30% of screen height.
@@ -397,7 +397,7 @@ The "left this hour" line turns amber in the last 15 minutes of the hour (settin
 - **No double actions:** a double-click on START BREAK starts one break only.
 - **No icon-only buttons**, and no right-click or keyboard shortcuts that presenters would need to know.
 
-The layout works on 1280×1024 and larger. It also works by touch, in case a kiosk screen later supports it.
+The layout is made for 1920×1080 and scales to other sizes. It also works by touch, in case a kiosk screen later supports it.
 
 ### 6.4 Test mode (off air)
 Each player has a **mode**, *On air* or *Test*. You set it on the Players page (admin only), and it reaches the player on the next sync.
