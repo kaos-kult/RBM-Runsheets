@@ -8,7 +8,7 @@
    only signal, nothing flashes faster than once a second, calm during a break,
    and every animation stops if Windows asks for reduced motion.
    No web fonts or downloads: it works offline. Georgia and Bahnschrift ship with Windows.
-   The screen is laid out at 1920x1080 (a 1080p monitor) and scaled to fit the window. */
+   The screen is 1080 units high and as wide as the window's shape (4:3 to ultra-wide), scaled to fit. */
 :root {
   --walnut:#4a2a17; --walnut2:#2e180b; --brass:#c9a227; --brass-hi:#f4dc8a; --brass-lo:#7a5c12;
   --ivory:#f3e7c9; --ivory-lo:#cdbb92; --ink:#2a1a0e; --cream:#fbf3dc; --glow:#ffcf6b; --amber:#ffb347; --red:#c0221a;
@@ -87,7 +87,7 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
 #foot { font:600 13px/1.1 var(--sans); text-align:center; color:#3b2405; min-height:14px; }
 
 /* ---------- middle ---------- */
-.middle { position:relative; flex:1; min-height:0; display:grid; grid-template-columns:1080px 1fr; gap:18px; }
+.middle { position:relative; flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:18px; }
 .panel { position:relative; border-radius:18px; padding:12px 20px; background:linear-gradient(180deg, #2b190c, #1c0f06);
   box-shadow:inset 0 0 0 3px var(--brass-lo), inset 0 2px 12px rgba(0,0,0,.8); color:var(--cream); }
 .panel h4 { margin:0 0 8px; font:700 16px var(--sans); letter-spacing:.18em; text-transform:uppercase; color:var(--brass-hi); }
@@ -130,7 +130,7 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
 #preview { flex:1; min-height:0; overflow-y:auto; font-size:19px; color:var(--ivory-lo); padding:2px 4px 6px 0; }
 #preview .head { font:700 15px var(--sans); letter-spacing:.16em; text-transform:uppercase; color:var(--brass-hi); }
 #preview .head b { font:700 20px var(--sans); letter-spacing:0; color:var(--glow); margin-left:6px; }
-#preview .chips { display:grid; grid-template-columns:1fr 1fr; gap:3px 16px; margin-top:6px; counter-reset:item; }
+#preview .chips { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%,400px), 1fr)); gap:3px 16px; margin-top:6px; counter-reset:item; }
 /* one line per item, in on-air order; the kind is in words as well as colour */
 .chip { counter-increment:item; display:flex; align-items:baseline; gap:8px; min-width:0; padding:3px 8px 3px 10px; border-radius:6px;
   font-size:17px; line-height:1.2; color:var(--ivory); background:rgba(243,231,201,.06); border-left:4px solid rgba(243,231,201,.35); }
@@ -179,7 +179,7 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
 .overlay.show { display:flex; }
 /* Solid: nothing from the idle screen may show through behind the countdown. */
 #breakbox { background:radial-gradient(70% 80% at 50% 55%, #3a1e0a, #1a0d05 75%); box-shadow:inset 0 0 0 3px var(--brass-lo);
-  display:none; grid-template-columns:1fr 540px 1fr; gap:40px; align-items:center; padding:20px 30px; }
+  display:none; grid-template-columns:minmax(0,1fr) 540px minmax(0,1fr); gap:40px; align-items:center; padding:20px 30px; }
 #breakbox.show { display:grid; }
 #onair { position:absolute; top:16px; left:50%; transform:translateX(-50%); padding:8px 34px; border-radius:12px; white-space:nowrap;
   font:800 32px var(--serif); letter-spacing:.24em; color:#fff4d6; background:#7a0e08;
@@ -324,9 +324,14 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 const RING = 2 * Math.PI * 45;
 $('ringfg').style.strokeDasharray = RING;
 
-// Lay out at 1920x1080 and scale to the window.
-function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080);
-  $('stage').style.transform = 'translate(-50%,-50%) scale(' + s + ')'; }
+// The height is fixed at 1080 and the width follows the window's shape, from
+// 4:3 to ultra-wide, so any screen or window is filled; only one narrower
+// than 4:3 gets bars (above and below) rather than a cramped layout.
+function fit() {
+  const H = 1080, W = Math.round(Math.min(2560, Math.max(1440, H * innerWidth / innerHeight)));
+  const st = $('stage'); st.style.width = W + 'px';
+  const s = Math.min(innerWidth / W, innerHeight / H);
+  st.style.transform = 'translate(-50%,-50%) scale(' + s + ')'; }
 addEventListener('resize', () => { fit(); moreHint(); }); fit();
 
 async function post(path, body) {
