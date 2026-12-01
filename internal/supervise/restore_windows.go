@@ -17,34 +17,49 @@ var (
 
 	// One callback for the life of the program: Windows callbacks made by
 	// syscall.NewCallback are never freed, so they must not be made per call.
-	restoreMu     sync.Mutex
-	restorePrefix string
-	restored      int
-	restoreCB     = syscall.NewCallback(func(h syscall.Handle, _ uintptr) uintptr {
+	scanMu      sync.Mutex
+	scanPrefix  string
+	scanRestore bool
+	scanFound   int
+	scanFixed   int
+	scanCB      = syscall.NewCallback(func(h syscall.Handle, _ uintptr) uintptr {
 		if v, _, _ := isWindowVisible.Call(uintptr(h)); v == 0 {
 			return 1
 		}
 		var buf [256]uint16
 		n, _, _ := getWindowTextW.Call(uintptr(h), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
-		if n == 0 || !strings.HasPrefix(syscall.UTF16ToString(buf[:n]), restorePrefix) {
+		if n == 0 || !strings.HasPrefix(syscall.UTF16ToString(buf[:n]), scanPrefix) {
 			return 1
 		}
-		if ic, _, _ := isIconic.Call(uintptr(h)); ic != 0 {
+		scanFound++
+		if ic, _, _ := isIconic.Call(uintptr(h)); ic != 0 && scanRestore {
 			const swRestore = 9
 			showWindow.Call(uintptr(h), swRestore)
-			restored++
+			scanFixed++
 		}
 		return 1
 	})
 )
 
-// restoreMinimised un-minimises every top-level window whose title starts
-// with prefix, without bringing it in front of anything. It returns how many
-// it restored.
+// scanWindows counts the top-level windows whose title starts with prefix,
+// and with restore set, un-minimises them (without bringing them in front).
+func scanWindows(prefix string, restore bool) (found, restored int) {
+	scanMu.Lock()
+	defer scanMu.Unlock()
+	scanPrefix, scanRestore, scanFound, scanFixed = prefix, restore, 0, 0
+	enumWindows.Call(scanCB, 0)
+	return scanFound, scanFixed
+}
+
 func restoreMinimised(prefix string) int {
-	restoreMu.Lock()
-	defer restoreMu.Unlock()
-	restorePrefix, restored = prefix, 0
-	enumWindows.Call(restoreCB, 0)
-	return restored
+	_, n := scanWindows(prefix, true)
+	return n
+}
+
+// windowWatch is available: the browser is kept by its window, not its process.
+const windowWatch = true
+
+func windowOpen(prefix string) bool {
+	n, _ := scanWindows(prefix, false)
+	return n > 0
 }

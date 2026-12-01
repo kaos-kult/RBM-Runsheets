@@ -5,6 +5,7 @@ package supervise
 import (
 	"context"
 	"log"
+	"net/http"
 	"os"
 	"os/exec"
 	"sync"
@@ -23,6 +24,9 @@ type Options struct {
 	// set, a window with that title that gets minimised is restored within
 	// two seconds (Windows only), so the screen can't be left minimised.
 	KeepRestored string
+	// ReadyURL, if set, must answer before the browser is opened, so the
+	// window never starts on an error page.
+	ReadyURL string
 }
 
 // Run keeps the worker (and browser) running until ctx ends.
@@ -63,7 +67,11 @@ func Run(ctx context.Context, o Options) error {
 	go keep("player", o.Worker, 0, true)
 	if len(o.Kiosk) > 0 {
 		wg.Add(1)
-		go keep("kiosk browser", o.Kiosk, 3*time.Second, false) // let the screen server start first
+		if windowWatch && o.KeepRestored != "" {
+			go func() { defer wg.Done(); keepWindow(ctx, o) }()
+		} else {
+			go keep("kiosk browser", o.Kiosk, 3*time.Second, false) // let the screen server start first
+		}
 	}
 	if o.KeepRestored != "" {
 		go func() {
@@ -83,4 +91,62 @@ func Run(ctx context.Context, o Options) error {
 	}
 	wg.Wait()
 	return nil
+}
+
+// keepWindow keeps the studio screen open by its window rather than by the
+// browser process (Windows). A Chromium browser started on a profile that is
+// already open hands the page to the running copy and exits at once, so
+// watching the process would open a new window every few seconds. Instead:
+// if no window titled KeepRestored exists, open one, and give it time to
+// appear before looking again.
+func keepWindow(ctx context.Context, o Options) {
+	wait := func(d time.Duration) bool {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(d):
+			return true
+		}
+	}
+	if !wait(3 * time.Second) { // let the screen server start first
+		return
+	}
+	opened := 0
+	for {
+		// An error page (title "127.0.0.1…") still counts as our window.
+		if windowOpen(o.KeepRestored) || windowOpen("127.0.0.1") {
+			if !wait(2 * time.Second) {
+				return
+			}
+			continue
+		}
+		for o.ReadyURL != "" && !answers(o.ReadyURL) {
+			if !wait(time.Second) {
+				return
+			}
+		}
+		cmd := exec.CommandContext(ctx, o.Kiosk[0], o.Kiosk[1:]...)
+		if err := cmd.Start(); err != nil {
+			o.Log.Printf("studio screen: can't start the browser: %v", err)
+		} else {
+			opened++
+			if opened > 1 {
+				o.Log.Printf("studio screen window was closed; opened it again (%d)", opened-1)
+			}
+			go cmd.Wait() // reap it; a hand-off to a running copy exits at once
+		}
+		if !wait(15 * time.Second) { // a browser can take a while to show its window
+			return
+		}
+	}
+}
+
+func answers(url string) bool {
+	c := http.Client{Timeout: 2 * time.Second}
+	r, err := c.Get(url)
+	if err != nil {
+		return false
+	}
+	r.Body.Close()
+	return r.StatusCode == http.StatusOK
 }

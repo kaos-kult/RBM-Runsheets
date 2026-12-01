@@ -207,7 +207,7 @@ func runPlayer(args []string) {
 	ctx, stop := signalContext()
 	defer stop()
 	fail(supervise.Run(ctx, supervise.Options{Worker: []string{exe, "player", "--config", c.path, "--worker"}, Kiosk: kiosk,
-		Background: *background, KeepRestored: screenTitle(kiosk),
+		Background: *background, KeepRestored: screenTitle(kiosk), ReadyURL: "http://" + c.Player.UIListen + "/state",
 		Log: log.New(logOut, "rbm supervisor ", log.LstdFlags)}))
 }
 
