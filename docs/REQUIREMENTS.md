@@ -45,14 +45,16 @@ This replaces the earlier plan, which still printed run sheets. Requirements are
   3. **Promos**, depending on the programme's promo mode (R4a): the programme's own in-show ID, and promos for other programmes to fill the rest of the length chosen. Promos don't count toward the limit, so a longer break never means more sponsorship than the limit allows.
 - **R4a.** **Promo mode is the presenter's setting, remembered per programme** (decided). It is saved for that programme and applies next time the programme is on air, in either studio. There are two modes:
     - **Automatic:** every break also opens with a station ID and closes with the show's own ID, leading back into the show (decided 28 Nov 2026), with promos for other programmes to fill the chosen length. Station IDs come from a pool management ticks (R6b).
-    - **Manual:** breaks hold only sponsorship and items that are due. The presenter plays IDs and promos from the buttons.
+    - **Manual:** breaks hold sponsorship, items that are due, and the hour's required promos for other programmes. The presenter plays the show's and station IDs from the buttons.
+
+    **Promos for other programmes are required in both modes** (decided 1 Dec 2026): at least one an hour (a management setting, 1–6). Breaks include them until the hour's minimum has aired, in either studio; promos played from the buttons count toward it. In Automatic, breaks then fill up with more promos as before.
 
     The instant buttons (R6) are on screen in **both** modes, so a presenter in Automatic can still play their own ID between tracks.
 - **R4b.** **Repeats.** Station IDs and programme IDs may play more than once an hour (decided). Playing one from a button doesn't stop an automatic break from including one too. By default, promos for other programmes aren't repeated within 60 minutes (a management setting, R28). If the pool runs out, the break comes out shorter, and the preview shows this.
 - **R4c.** New programmes start in **Automatic** (decided; a management setting, R28).
 - **R4d.** The mode switch is **on the main studio screen**, next to the break control, as a two-way switch: Automatic / Manual. It is never inside a settings menu (decided). Changing it takes effect from the next break.
 - **R4e.** **The mode must be obvious to every presenter, including those least used to computers** (decided):
-    - **Plain words, always visible.** The current mode is stated in a sentence, not just a label, for example "AUTOMATIC – breaks include station and show IDs, and promos" or "MANUAL – breaks are sponsors only; play your IDs and promos yourself".
+    - **Plain words, always visible.** The current mode is stated in a sentence, not just a label, for example "AUTOMATIC – breaks include station and show IDs, and promos" or "MANUAL – breaks are sponsors, notices and the hour's promo; play your IDs yourself".
     - **Colour plus words.** Each mode has its own colour across the whole screen edge, and the break button carries the same colour and wording. Colour is never the only signal.
     - **In the preview.** Every break preview lists what it will play, with IDs and promos marked, so a presenter can see the mode's effect before pressing play.
     - **At the start of each show.** When a programme comes on air, the screen shows a large notice of its mode that stays until the presenter taps OK.

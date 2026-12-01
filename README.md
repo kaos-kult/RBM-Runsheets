@@ -112,7 +112,7 @@ The weekly CNB and BMCC recordings have their validity dates removed so any week
   - Items air in the order of today's sheets.
   - Competitors are kept apart.
   - Promos snap to the chosen length.
-  - Manual mode adds no IDs or promos.
+  - Manual mode adds no IDs, and only the hour's required promo.
 - **Builder random test (3,000 breaks):**
   - no hour goes over the working target because of a break;
   - nothing goes over 300 s;

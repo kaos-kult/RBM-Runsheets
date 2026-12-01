@@ -69,9 +69,13 @@ type Settings struct {
 	RecoveryHours     int `json:"recoveryHours"`
 	PromoRepeatGapMin int `json:"promoRepeatGapMin"`
 	PromoLookaheadDay int `json:"promoLookaheadDays"`
-	SliderMinMS       int `json:"sliderMinMs"`
-	SliderMaxMS       int `json:"sliderMaxMs"`
-	HorizonDays       int `json:"horizonDays"`
+	// PromoMinPerHour is how many promos for other programmes must air each
+	// clock hour, in both modes (decided 1 Dec 2026). Promos played from the
+	// buttons count toward it.
+	PromoMinPerHour int `json:"promoMinPerHour"`
+	SliderMinMS     int `json:"sliderMinMs"`
+	SliderMaxMS     int `json:"sliderMaxMs"`
+	HorizonDays     int `json:"horizonDays"`
 	// TargetLUFS is the loudness every recording is brought to on playback.
 	// Its starting value is the imported library's median (design 9).
 	TargetLUFS float64 `json:"targetLufs"`
@@ -93,6 +97,9 @@ func (s *Settings) Defaults() {
 	}
 	if s.PromoLookaheadDay == 0 {
 		s.PromoLookaheadDay = 2
+	}
+	if s.PromoMinPerHour == 0 {
+		s.PromoMinPerHour = 1
 	}
 	if s.SliderMinMS == 0 {
 		s.SliderMinMS = 30_000

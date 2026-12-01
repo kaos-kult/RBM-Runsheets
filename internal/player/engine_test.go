@@ -306,11 +306,19 @@ func TestShowStartCardAndModeSwitch(t *testing.T) {
 	if s := r.eng.State(); s.PromoMode != "manual" {
 		t.Fatalf("mode switch not applied: %s", s.PromoMode)
 	}
+	// Manual: no IDs, and promos only up to the hour's minimum (one).
 	res, _ := r.eng.Preview(600_000)
+	promos := 0
 	for _, it := range res.Items {
-		if it.Recording.Kind == model.KindProgrammePromo || it.Recording.Kind == model.KindProgrammeID {
-			t.Fatalf("manual mode must not add IDs or promos: %s", it.Recording.ID)
+		if it.Recording.Kind == model.KindProgrammeID {
+			t.Fatalf("manual mode must not add IDs: %s", it.Recording.ID)
 		}
+		if it.Recording.Kind == model.KindProgrammePromo {
+			promos++
+		}
+	}
+	if promos > 1 {
+		t.Fatalf("manual mode should only add the hour's required promo, got %d", promos)
 	}
 	recs, _ := r.store.LogAfter(0, 100)
 	var ack, mode bool

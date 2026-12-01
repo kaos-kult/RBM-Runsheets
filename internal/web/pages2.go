@@ -352,6 +352,7 @@ func settingFields(s model.Settings) []settingField {
 		{"targetCap", "Working target per clock hour", "Counted sponsorship per hour the planner aims for. Never above the 300 s legal limit.", "seconds", strconv.Itoa(s.TargetCapMS / 1000)},
 		{"recovery", "Recovery period", "How long a missed spot may be made up after its hour.", "hours", strconv.Itoa(s.RecoveryHours)},
 		{"repeatGap", "Promo repeat gap", "Minimum time between plays of the same promo for another programme. 0 allows repeats.", "minutes", strconv.Itoa(s.PromoRepeatGapMin)},
+		{"promoMin", "Promos for other programmes each hour", "At least this many play every clock hour, in Automatic and Manual. Breaks include them; promos played from the buttons count too.", "per hour", strconv.Itoa(s.PromoMinPerHour)},
 		{"lookahead", "Promo look-ahead", "Promote programmes airing within this many days.", "days", strconv.Itoa(s.PromoLookaheadDay)},
 		{"sliderMin", "Break slider minimum", "", "seconds", strconv.Itoa(s.SliderMinMS / 1000)},
 		{"sliderMax", "Break slider maximum", "", "seconds", strconv.Itoa(s.SliderMaxMS / 1000)},
@@ -383,9 +384,14 @@ func (a *App) settingsSave(w http.ResponseWriter, r *http.Request, u User) {
 	s.RecoveryHours = formInt(r, "recovery")
 	s.PromoRepeatGapMin = formInt(r, "repeatGap")
 	s.PromoLookaheadDay = formInt(r, "lookahead")
+	s.PromoMinPerHour = formInt(r, "promoMin")
 	s.SliderMinMS = formInt(r, "sliderMin") * 1000
 	s.SliderMaxMS = formInt(r, "sliderMax") * 1000
 	lufs := formFloat(r, "targetLufs")
+	if s.PromoMinPerHour < 1 || s.PromoMinPerHour > 6 {
+		back(w, r, "/settings", "Promos for other programmes each hour must be between 1 and 6.")
+		return
+	}
 	if s.RecoveryHours < 1 || s.SliderMinMS < 10_000 || s.SliderMaxMS <= s.SliderMinMS || lufs > -5 || lufs < -40 {
 		back(w, r, "/settings", "Check the values: recovery at least 1 hour, slider minimum at least 10 s and below the maximum, loudness between -40 and -5 LUFS.")
 		return

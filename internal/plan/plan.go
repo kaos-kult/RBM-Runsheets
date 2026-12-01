@@ -44,6 +44,8 @@ type planner struct {
 	now     time.Time
 	cur     time.Time // start of the current clock hour
 	next    time.Time // start of the next clock hour
+	from    time.Time // first hour planned: the next one, or the current one if it was never planned
+	curCap  int       // counted-ms limit for the current hour when it is planned late
 	slots   []Slot
 	slotSet map[SlotKey]Slot
 	load    map[int64]int // clock-hour start (unix) -> expected counted ms
@@ -74,6 +76,24 @@ func Run(in Input) Result {
 	for _, a := range in.Allotments {
 		c := *a
 		p.all = append(p.all, &c)
+	}
+	p.from = p.next
+	// An hour already under way is never re-planned, so spots don't move under
+	// a presenter. But an hour that was never planned at all (deals or
+	// recordings confirmed mid-hour, or the very first run) is filled for the
+	// time it has left, in proportion, if at least LateMinutes remain.
+	if left := p.next.Sub(in.Now); left >= LateMinutes*time.Minute {
+		planned := false
+		for _, a := range p.all {
+			if a.SlotStart.Equal(p.cur) {
+				planned = true
+				break
+			}
+		}
+		if !planned {
+			p.from = p.cur
+			p.curCap = int(int64(p.st.Settings.TargetCapMS) * int64(left) / int64(time.Hour))
+		}
 	}
 	p.settle()
 	for w := firstWeek; !w.After(lastWeek); w = w.AddDays(7) {
@@ -218,7 +238,11 @@ func (p *planner) fits(d *model.Deal, s Slot) bool {
 	if !d.Counts {
 		return true
 	}
-	return p.load[s.Start.Unix()]+p.dur(d.ID, s.Day) <= p.st.Settings.TargetCapMS
+	limit := p.st.Settings.TargetCapMS
+	if s.Start.Equal(p.cur) {
+		limit = p.curCap // a late-planned current hour gets its share of the time left
+	}
+	return p.load[s.Start.Unix()]+p.dur(d.ID, s.Day) <= limit
 }
 
 func tiebreak(parts ...string) uint64 {
@@ -339,8 +363,13 @@ func weeklyNeedFull(d *model.Deal, w clock.Date, active int, plays []model.Play)
 	}
 }
 
+// LateMinutes is the least time left in a never-planned current hour for it
+// to be planned at all.
+const LateMinutes = 15
+
 // planWeek replaces the future planned allotments of week w (design 4.3, 4.4).
-// The current hour and the past are never re-planned.
+// The current hour and the past are never re-planned (except a current hour
+// that was never planned; see Run).
 func (p *planner) planWeek(w clock.Date) {
 	end := w.AddDays(7)
 	inWeek := func(day clock.Date) bool { return !day.Before(w) && day.Before(end) }
@@ -348,7 +377,7 @@ func (p *planner) planWeek(w clock.Date) {
 	// Drop future planned allotments of this week; they are re-placed below.
 	kept := p.all[:0]
 	for _, a := range p.all {
-		if a.Week == w && a.Origin == "planned" && a.State == "open" && !a.SlotStart.Before(p.next) {
+		if a.Week == w && a.Origin == "planned" && a.State == "open" && !a.SlotStart.Before(p.from) {
 			continue
 		}
 		kept = append(kept, a)
@@ -358,7 +387,7 @@ func (p *planner) planWeek(w clock.Date) {
 
 	var future []Slot
 	for _, s := range p.slots {
-		if inWeek(s.Day) && !s.Start.Before(p.next) {
+		if inWeek(s.Day) && !s.Start.Before(p.from) {
 			future = append(future, s)
 		}
 	}
@@ -376,10 +405,10 @@ func (p *planner) planWeek(w clock.Date) {
 			}
 		}
 		from := w
-		if !known && clock.WeekStart(w).Before(p.next) {
+		if !known && clock.WeekStart(w).Before(p.from) {
 			// First time this deal is planned for a week already under way:
 			// only the days still ahead count.
-			from = clock.BroadcastDay(p.next)
+			from = clock.BroadcastDay(p.from)
 		}
 		n += weeklyNeed(d, w, from, p.in.Plays)
 		if n > 0 {

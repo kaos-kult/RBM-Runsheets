@@ -129,7 +129,7 @@ This is the same greedy method the analysis tested. On the real 2026 grid it pla
 The planner runs **after every sync cycle that brings new plays**, after any change to deals, recordings, programmes or settings, and at the top of every hour.
 
 - **The past is fixed.** Allotments in finished slots become *played* or *missed*. A missed allotment gets a reason (section 4.5).
-- **The current hour is left alone,** apart from new recovered allotments added to it, so the studio screen doesn't change under the presenter.
+- **The current hour is left alone,** apart from new recovered allotments added to it, so the studio screen doesn't change under the presenter. **Except an hour never planned at all** (decided 1 Dec 2026): when deals or recordings are confirmed mid-hour, or on the very first run, the current hour is planned for the time it has left, if at least 15 minutes remain, with the working target cut in proportion (40 minutes left: two thirds of it).
 - **The future is topped up, not rebuilt.** For each deal, the remaining need for the period is the quota, minus complete counted plays, minus open allotments in the **current and future** slots. Counting the current hour's open allotments stops each re-plan adding duplicate make-up spots.
   - If the need is above zero, new **recovered** allotments are added. Their *waiting-since* time is that of the missed spot they replace, so they play before ordinary allotments. They are placed using 4.3 within the **recovery period**. This is a setting, default **at least 48 hours, rolling into the next week if needed**, so a spot missed late on Sunday can still be made up on Monday or Tuesday. Recovered plays count toward the week the spot was missed in. A **week runs Monday 05:00 to Monday 05:00** (broadcast days, section 13).
   - If the need is below zero (a deal got extra plays), its latest future allotments are removed.
@@ -203,7 +203,8 @@ The break builder is a **pure function**: no clock, file or network access insid
    - **Openers** are always added to the programme's first break, whatever L is: the slider's minimum rises to include them.
    - Anything already played (from the card, a button or an earlier break) is never added again.
    - **Notices** are added while the break stays within L. One that doesn't fit stays due for the next break, and the screen says so (6.2).
-3. **IDs and promos (Automatic mode only, R4a).**
+3. **The hour's required promos (both modes, decided 1 Dec 2026).** Until `promoMinPerHour` promos for other programmes (default 1) have aired this clock hour in either studio, from breaks or buttons, the break includes promos to make up the difference, chosen as for filler below. They come after sponsorship and notices and before IDs when L is short; one that doesn't fit is shown as not in this break. In a short break the last promo may be swapped for one that better fits L.
+4. **IDs and more promos (Automatic mode only, R4a).**
    - **The show's own ID:** one of the programme's own IDs, rotating, in **every** break. It goes last, leading back into the show. IDs played from the buttons don't suppress this (R4b).
    - **A station ID:** one from the pool management has ticked (R6b), least played first, at most 20 s, in every break.
    - Both are in the default length and get in before promos when L is short.
@@ -212,7 +213,7 @@ The break builder is a **pure function**: no clock, file or network access insid
      - score the rest by fewest plays this week, then featured weight, then how soon the promoted show airs (within the look-ahead window).
 
      The builder picks greedily, then swaps the last item for a shorter one if that brings the total closer to L. This is the "snap to whole items" in R2.
-4. **On-air order.** This follows the order of today's run sheets (5.1b):
+5. **On-air order.** This follows the order of today's run sheets (5.1b):
    1. show-start items not yet played, then openers (Acknowledgement or Welcome to Country);
    2. a station ID;
    3. notices (CNB, BMCC);
@@ -340,8 +341,8 @@ Sheets list items per hour, not per break, so the top of the sheet corresponds t
 ```
 Manual mode works the same way, with these differences:
 - the edge band and the button are blue;
-- the mode sentence reads "MANUAL – breaks are sponsors only; play your IDs and promos yourself";
-- the preview lists no IDs or promos.
+- the mode sentence reads "MANUAL – breaks are sponsors, notices and the hour's promo; play your IDs yourself";
+- the preview lists no IDs, and promos only up to the hour's minimum.
 
 The "left this hour" line turns amber in the last 15 minutes of the hour (setting), with the words **"– take a break soon"**. Colour is never the only signal (R4e).
 
@@ -366,7 +367,7 @@ The "left this hour" line turns amber in the last 15 minutes of the hour (settin
   - **Tapping OK or Play** records that the programme is on air (5.1a).
 - **Notice still to play:** if a notice was left out of a break, the main screen shows "Still to play this show: Community Noticeboard (2:05)". In the last 20 minutes of the programme it turns amber with "– play it in your next break".
 - **No modal ever covers the safety buttons.** Cards and confirmations use the area above them.
-- **Mode switch confirmation** (R4e): "Switch to MANUAL? Breaks will only play sponsors and notices. You'll play your own IDs and promos. [Switch] [Cancel]". The change applies from the next break and is saved for the programme (R4a).
+- **Mode switch confirmation** (R4e): "Switch to MANUAL? Breaks will play sponsors, notices and the hour's promo for another show, but no IDs. You'll play your show and station IDs. [Switch] [Cancel]". The change applies from the next break and is saved for the programme (R4a).
 - **Report a problem** (R46): one tap opens an optional short list (no sound / wrong item / screen frozen / other) and a **Send** button. The report is logged at once, and the server collects it on its next visit.
 
 **Look (decided): a vintage valve radio.** Chosen from two clickable previews (valve radio and cassette deck, kept in `design-previews/`).

@@ -287,8 +287,15 @@ func (w *world) buildBreak(o plan.Occurrence, hour time.Time, hourIdx int, at ti
 		pw[id] = m[week]
 	}
 	promos := breaks.ChoosePromos(w.st, o.Programme, at, breaks.PromoHistory{LastPlayed: w.lastPlay, PlaysWeek: pw, NextAiring: next})
+	promosThisHour := 0
+	for _, p := range w.plays {
+		if p.Kind == model.KindProgrammePromo && p.Completed && clock.HourStart(p.Started).Equal(hour) {
+			promosThisHour++
+		}
+	}
 	req := breaks.Request{St: w.st, Start: at, Mode: o.Programme.PromoMode, Day: o.Day, LeftToPlay: left, Uses: w.uses,
-		CountedMS: counted, Due: breaks.Pending(w.st, rules, hourIdx, o.Day, played), FirstBreak: first,
+		PromosThisHour: promosThisHour,
+		CountedMS:      counted, Due: breaks.Pending(w.st, rules, hourIdx, o.Day, played), FirstBreak: first,
 		OwnIDs: own, StationIDs: breaks.StationIDs(w.st, o.Day, w.uses), Promos: promos}
 	if !o.Sponsorship {
 		req.LeftToPlay = nil

@@ -157,12 +157,49 @@ func TestOrderAndPromos(t *testing.T) {
 	if r.TotalMS != 235_000 {
 		t.Fatalf("want 235 s after snapping, got %d: %+v", r.TotalMS, r.Items)
 	}
+	// Manual: no IDs, and only the hour's required promo (one by default).
 	req.Mode = model.Manual
 	r = Build(req)
+	promos := 0
 	for _, it := range r.Items {
-		if it.Group == GPromo || it.Group == GOwnID || it.Group == GStationID {
-			t.Fatalf("manual mode must not add IDs or promos: %+v", it)
+		if it.Group == GOwnID || it.Group == GStationID {
+			t.Fatalf("manual mode must not add IDs: %+v", it)
 		}
+		if it.Group == GPromo {
+			promos++
+		}
+	}
+	if promos != 1 {
+		t.Fatalf("manual mode should still play the hour's one required promo, got %d", promos)
+	}
+	// Once a promo has aired this hour (say from a button), manual adds none.
+	req.PromosThisHour = 1
+	for _, it := range Build(req).Items {
+		if it.Group == GPromo {
+			t.Fatal("the hour's promo has already aired; manual mode adds no more")
+		}
+	}
+}
+
+// TestRequiredPromoBeforeIDs: when the break is short, the hour's required
+// promo gets in before the station and show IDs.
+func TestRequiredPromoBeforeIDs(t *testing.T) {
+	recs := []*model.Recording{
+		rec("a", "A", model.KindSponsorship, 40_000), rec("own", "", model.KindProgrammeID, 8_000),
+		rec("sid", "", model.KindStationID, 6_000), rec("p1", "", model.KindProgrammePromo, 30_000),
+	}
+	st := station(t, []*model.Deal{deal("A", model.Target, "")}, recs, nil)
+	start := clock.At(day, 9*60+20)
+	req := Request{St: st, Start: start, Day: day, LengthMS: 75_000, Mode: model.Automatic,
+		OwnIDs: []*model.Recording{st.Recording("own")}, StationIDs: []*model.Recording{st.Recording("sid")},
+		Promos: []*model.Recording{st.Recording("p1")}, LeftToPlay: []LeftToPlay{leftToPlay(st, "a1", "A", start)}}
+	var ids []string
+	for _, it := range Build(req).Items {
+		ids = append(ids, it.Recording.ID)
+	}
+	// 75 s: sponsor 40 + promo 30 = 70; the 6 s station ID and 8 s own ID don't fit.
+	if got := fmt.Sprint(ids); got != "[a p1]" {
+		t.Fatalf("want the sponsor and the required promo; got %s", got)
 	}
 }
 

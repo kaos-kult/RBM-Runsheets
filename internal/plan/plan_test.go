@@ -194,3 +194,38 @@ func TestPastMidnightProgramme(t *testing.T) {
 		t.Fatalf("want two slots, the second at midnight on Friday's broadcast day: %+v", s)
 	}
 }
+
+// A current hour that was never planned (deals confirmed mid-hour) is filled
+// for the time it has left; one that was planned is never touched again; and
+// with under LateMinutes left nothing is added.
+func TestLatePlanningOfCurrentHour(t *testing.T) {
+	st := testStation(t)
+	count := func(as []*model.Allotment, h time.Time) (n int) {
+		for _, a := range as {
+			if a.SlotStart.Equal(h) {
+				n++
+			}
+		}
+		return n
+	}
+	hour := clock.At(monday, 19*60) // Monday Evening, 7-8 pm
+	// 7:20 pm, nothing planned yet: 40 minutes left, so two thirds of the target.
+	res := Run(Input{Station: st, Now: hour.Add(20 * time.Minute)})
+	n := count(res.Allotments, hour)
+	if n == 0 {
+		t.Fatal("a never-planned current hour with 40 minutes left should get spots")
+	}
+	if ms := n * 45_000; ms > st.Settings.TargetCapMS*40/60 {
+		t.Fatalf("late hour got %d ms, more than its share of the time left", ms)
+	}
+	// The next run, ten minutes later, leaves it exactly as planned.
+	again := Run(Input{Station: st, Now: hour.Add(30 * time.Minute), Allotments: res.Allotments})
+	if count(again.Allotments, hour) != n {
+		t.Fatal("an hour already under way and planned must not change")
+	}
+	// Only 10 minutes left and never planned: leave it.
+	late := Run(Input{Station: st, Now: hour.Add(50 * time.Minute)})
+	if count(late.Allotments, hour) != 0 {
+		t.Fatal("with under 15 minutes left the current hour stays empty")
+	}
+}

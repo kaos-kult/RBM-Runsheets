@@ -10,7 +10,7 @@ import (
 	"rbm/internal/model"
 )
 
-// Group is an item's place in the on-air order (design 5.1 step 4, R4g).
+// Group is an item's place in the on-air order (design 5.1 step 5, R4g).
 type Group int
 
 const (
@@ -70,6 +70,9 @@ type Request struct {
 	OwnIDs     []*model.Recording // the show's own IDs, best first
 	StationIDs []*model.Recording // station IDs marked for breaks, best first (see StationIDs)
 	Promos     []*model.Recording // promos for other programmes, best first, already filtered
+	// PromosThisHour is how many promos for other programmes have already
+	// aired this clock hour (both studios, breaks or buttons).
+	PromosThisHour int
 }
 
 // Leftover is sponsorship left to play, or a due item, that didn't go in, and why.
@@ -233,7 +236,29 @@ func selectItems(r Request, L int, promos bool) selection {
 		}
 		add(Item{Group: GNotice, Recording: d.Recording})
 	}
-	// 4. Automatic mode: the show's own ID, which closes every break and leads
+	// 4. The hour's required promos for other programmes, in both modes
+	// (decided 1 Dec 2026). Promos already played this hour, from a break or
+	// a button, count toward the minimum. They come after sponsors and
+	// notices, before IDs, when the length is short.
+	used := map[string]bool{}
+	var chosen []int // promo positions; the last may be swapped to fit the length better
+	required := r.St.Settings.PromoMinPerHour - r.PromosThisHour
+	for _, p := range r.Promos {
+		if required <= 0 {
+			break
+		}
+		if s.total+p.DurationMS > L {
+			continue
+		}
+		used[p.ID] = true
+		required--
+		chosen = append(chosen, len(s.items))
+		add(Item{Group: GPromo, Recording: p})
+	}
+	if required > 0 && len(r.Promos) > 0 {
+		s.leftOut = append(s.leftOut, Leftover{Title: "Promo for another programme", Reason: ReasonLength})
+	}
+	// 5. Automatic mode: the show's own ID, which closes every break and leads
 	// back into the show, then a station ID to open it. Both are in the
 	// default length, even when promos are off, and both come before promos
 	// when the length is short.
@@ -251,9 +276,7 @@ func selectItems(r Request, L int, promos bool) selection {
 	if !promos {
 		return s
 	}
-	// 5. Promos for other programmes, to fill the chosen length.
-	used := map[string]bool{}
-	var chosen []int
+	// 6. Automatic mode: more promos for other programmes, to fill the chosen length.
 	for _, p := range r.Promos {
 		if used[p.ID] || s.total+p.DurationMS > L {
 			continue

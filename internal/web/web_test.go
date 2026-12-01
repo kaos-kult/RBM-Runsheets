@@ -191,7 +191,7 @@ func TestSettingsCannotPassTheLegalLimit(t *testing.T) {
 	s := newSite(t)
 	s.login("Sam", "correct horse")
 	vals := url.Values{"targetCap": {"301"}, "recovery": {"48"}, "repeatGap": {"60"}, "lookahead": {"2"},
-		"sliderMin": {"30"}, "sliderMax": {"600"}, "targetLufs": {"-16"}}
+		"sliderMin": {"30"}, "sliderMax": {"600"}, "targetLufs": {"-16"}, "promoMin": {"1"}}
 	if _, body := s.post("/settings", vals); !strings.Contains(body, "legal limit") {
 		t.Fatal("a target over 300 s must be refused")
 	}

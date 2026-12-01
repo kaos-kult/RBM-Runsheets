@@ -433,7 +433,22 @@ func (e *Engine) request(v *view, lengthMS int) breaks.Request {
 	}
 	return breaks.Request{St: v.st, Start: v.now, LengthMS: lengthMS, Mode: v.mode, Day: v.occ.Day, LeftToPlay: v.leftToPlay,
 		Uses: uses, CountedMS: v.counted, Due: v.due, FirstBreak: v.firstBreak, OwnIDs: e.ownIDs(v),
-		StationIDs: e.stationIDs(v), Promos: e.promos(v)}
+		StationIDs: e.stationIDs(v), Promos: e.promos(v), PromosThisHour: e.promosThisHour(v)}
+}
+
+// promosThisHour counts promos for other programmes that have aired this
+// clock hour in either studio, from breaks or buttons, toward the hour's
+// minimum. A studio in test mode also counts its own test plays, so its
+// breaks behave as they would on air.
+func (e *Engine) promosThisHour(v *view) int {
+	n := 0
+	for _, p := range v.plays {
+		if p.Kind == model.KindProgrammePromo && p.Completed && clock.HourStart(p.Started).Equal(v.hour) &&
+			(p.OnAir || (e.testMode() && p.Studio == e.cfg.Studio)) {
+			n++
+		}
+	}
+	return n
 }
 
 // ---------------------------------------------------------------- audio
