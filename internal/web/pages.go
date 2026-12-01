@@ -309,7 +309,13 @@ func (a *App) recordings(w http.ResponseWriter, r *http.Request, u User) {
 	}
 	today := clock.BroadcastDay(a.S.Now())
 	next := clock.WeekOf(today).AddDays(7)
-	a.renderTitled(w, "recordings", "Recordings", map[string]any{"List": list, "Kinds": kinds, "Kind": kind,
+	drafts := 0 // listed drafts that have audio, so can be confirmed
+	for _, rec := range list {
+		if rec.Status == "draft" && rec.SHA256 != "" {
+			drafts++
+		}
+	}
+	a.renderTitled(w, "recordings", "Recordings", map[string]any{"List": list, "Kinds": kinds, "Kind": kind, "Drafts": drafts,
 		"Status": status, "Q": q.Get("q"), "Names": names, "Deals": st.Deals, "Programmes": st.Programmes,
 		"NextMon": next, "NextSun": next.AddDays(6), "Target": st.Settings.TargetLUFS, "Today": today,
 		"Msg": q.Get("msg")}, &u)

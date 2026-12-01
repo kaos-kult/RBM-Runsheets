@@ -83,7 +83,8 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 <select name="status" aria-label="status"><option value="">Any status</option>{{range $s := list "draft" "approved" "retired"}}<option {{if eq $s $d.Status}}selected{{end}}>{{$s}}</option>{{end}}</select>
 <input type="text" name="q" value="{{$d.Q}}" placeholder="Search" style="max-width:220px"> <button>Show</button></form>
 <form method="post" action="/recordings-confirm">
-<table><tr><th>{{if eq $d.Status "draft"}}Confirm{{end}}</th><th>Title</th><th>Kind</th><th>For</th><th class="r">Length</th><th class="r">Loudness</th><th>Valid</th><th>Status</th><th>Listen</th></tr>
+{{if $d.Drafts}}<p class="warnbox noprint">{{$d.Drafts}} draft recording(s) listed below, ticked. Listen first, untick any that shouldn't go to air, then <button class="primary">Confirm the ticked recordings</button></p>{{end}}
+<table><tr><th>{{if $d.Drafts}}Confirm{{end}}</th><th>Title</th><th>Kind</th><th>For</th><th class="r">Length</th><th class="r">Loudness</th><th>Valid</th><th>Status</th><th>Listen</th></tr>
 {{range $d.List}}<tr><td>{{if and (eq .Status "draft") .SHA256}}<input type="checkbox" name="id" value="{{.ID}}" checked aria-label="confirm {{.Title}}">{{end}}</td>
 <td><a href="/recordings/{{.ID}}">{{.Title}}</a>{{if .Counts}} <span class="pill">counts</span>{{end}}{{if .BreakID}} <span class="pill">in breaks</span>{{end}}</td><td class="small">{{.Kind}}</td>
 <td class="small">{{with index $d.Names .Group}}{{.}}{{else}}{{.Group}}{{end}}{{with index $d.Names .Programme}}{{.}}{{end}}</td>
@@ -92,7 +93,7 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 <td><span class="pill {{.Status}}">{{.Status}}</span></td>
 <td>{{if .SHA256}}<audio controls preload="none" src="/audio/{{.SHA256}}"></audio>{{else}}<span class="muted small">no audio</span>{{end}}</td></tr>
 {{else}}<tr><td colspan="9" class="muted">Nothing matches.</td></tr>{{end}}</table>
-{{if eq $d.Status "draft"}}<p><button class="primary">Confirm the ticked recordings</button> <span class="help">Listen first: only confirmed recordings are scheduled or played.</span></p>{{end}}
+{{if $d.Drafts}}<p class="noprint"><button class="primary">Confirm the ticked recordings</button> <span class="help">Listen first: only confirmed recordings are scheduled or played.</span></p>{{end}}
 </form>
 
 <h2 id="weekly">This week's Community Noticeboard or BMCC</h2>

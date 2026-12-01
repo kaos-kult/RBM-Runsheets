@@ -283,3 +283,19 @@ func sineWAV(rate int, seconds float64) []byte {
 	b.Write(data.Bytes())
 	return b.Bytes()
 }
+
+// Drafts that have audio can be confirmed from the normal list, not only
+// when it's filtered to drafts (found on the first install).
+func TestConfirmDraftsFromFullList(t *testing.T) {
+	s := newSite(t)
+	s.login("Sam", "correct horse")
+	st, _ := s.srv.DB.Station()
+	rec := *st.Recordings[0]
+	rec.Status, rec.SHA256 = "draft", strings.Repeat("a", 64)
+	if err := s.srv.DB.PutEntity("recording", rec.ID, &rec, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if code, body := s.get("/recordings"); code != 200 || !strings.Contains(body, "Confirm the ticked recordings") {
+		t.Fatalf("the full list should offer to confirm its drafts (%d)", code)
+	}
+}
