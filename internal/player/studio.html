@@ -229,6 +229,21 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
 .slotchoice label { display:flex; align-items:center; gap:10px; font-weight:500; margin:0; }
 .slotchoice input { width:28px; height:28px; accent-color:#f2b544; }
 .problemerr { color:#ff9a8a; font-weight:700; min-height:1em; }
+/* The problem box must fit without scrolling: presenters may not know to scroll. */
+#problembox .card { max-width:1500px; max-height:98%; padding:20px 30px 0; font-size:22px; }
+#problembox .card h2 { font-size:34px; margin-bottom:4px; }
+#problembox .card p { margin:6px 0; }
+#problembox .problemopts { flex-wrap:nowrap; }
+#problembox .problemopts button { flex:1 1 auto; min-height:56px; padding:6px 14px; font-size:21px; white-space:nowrap; }
+#problembox .problemmore { margin-top:10px; }
+#problembox .problemmore label { margin:6px 0 4px; }
+#problembox .problemmore input:not([type]), #problembox .problemmore textarea { font-size:22px; padding:8px 12px; }
+#problembox .slotchoice { margin-top:8px; }
+#problembox .problemerr { margin:4px 0 0; }
+/* Send and Cancel stay in view at the bottom of the box, whatever is above. */
+#problembox .card .actions { position:sticky; bottom:0; margin:8px -30px 0; padding:12px 30px 18px;
+  background:linear-gradient(180deg, rgba(36,20,10,0), #24140a 30%); }
+#problembox .card .actions button { min-height:64px; }
 /* bulbs round the start-of-show card */
 .marquee::after { content:""; position:absolute; inset:6px; border-radius:18px; pointer-events:none;
   background:repeating-linear-gradient(90deg, #ffe066 0 8px, transparent 8px 24px) top/100% 4px no-repeat,
@@ -325,7 +340,7 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
      <label><input type="radio" name="slot" value="once"> Just this once</label></div>
    </div>
    <div class="problemmore"><label for="problemNote" id="noteLabel">Anything else we should know? (optional)</label>
-    <textarea id="problemNote" rows="3" maxlength="1000"></textarea></div>
+    <textarea id="problemNote" rows="2" maxlength="1000"></textarea></div>
    <p class="problemerr" id="problemErr"></p>
    <div class="actions"><button class="primary" onclick="sendProblem()">Send</button><button onclick="hide('problembox')">Cancel</button></div></div></div>
  </div>

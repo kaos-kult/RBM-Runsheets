@@ -12,6 +12,7 @@ var (
 	enumWindows     = user32.NewProc("EnumWindows")
 	getWindowTextW  = user32.NewProc("GetWindowTextW")
 	isIconic        = user32.NewProc("IsIconic")
+	isZoomed        = user32.NewProc("IsZoomed")
 	isWindowVisible = user32.NewProc("IsWindowVisible")
 	showWindow      = user32.NewProc("ShowWindow")
 
@@ -20,6 +21,7 @@ var (
 	scanMu      sync.Mutex
 	scanPrefix  string
 	scanRestore bool
+	scanMax     bool
 	scanFound   int
 	scanFixed   int
 	scanCB      = syscall.NewCallback(func(h syscall.Handle, _ uintptr) uintptr {
@@ -32,7 +34,18 @@ var (
 			return 1
 		}
 		scanFound++
-		if ic, _, _ := isIconic.Call(uintptr(h)); ic != 0 && scanRestore {
+		if !scanRestore {
+			return 1
+		}
+		if scanMax {
+			// Window mode: always maximised, so it fills the screen above the
+			// taskbar wherever the browser last left it.
+			if z, _, _ := isZoomed.Call(uintptr(h)); z == 0 {
+				const swMaximize = 3
+				showWindow.Call(uintptr(h), swMaximize)
+				scanFixed++
+			}
+		} else if ic, _, _ := isIconic.Call(uintptr(h)); ic != 0 {
 			const swRestore = 9
 			showWindow.Call(uintptr(h), swRestore)
 			scanFixed++
@@ -42,17 +55,18 @@ var (
 )
 
 // scanWindows counts the top-level windows whose title starts with prefix,
-// and with restore set, un-minimises them (without bringing them in front).
-func scanWindows(prefix string, restore bool) (found, restored int) {
+// and with restore set, un-minimises them, or with maximise too, maximises
+// any that aren't.
+func scanWindows(prefix string, restore, maximise bool) (found, restored int) {
 	scanMu.Lock()
 	defer scanMu.Unlock()
-	scanPrefix, scanRestore, scanFound, scanFixed = prefix, restore, 0, 0
+	scanPrefix, scanRestore, scanMax, scanFound, scanFixed = prefix, restore, maximise, 0, 0
 	enumWindows.Call(scanCB, 0)
 	return scanFound, scanFixed
 }
 
-func restoreMinimised(prefix string) int {
-	_, n := scanWindows(prefix, true)
+func restoreMinimised(prefix string, maximise bool) int {
+	_, n := scanWindows(prefix, true, maximise)
 	return n
 }
 
@@ -60,6 +74,6 @@ func restoreMinimised(prefix string) int {
 const windowWatch = true
 
 func windowOpen(prefix string) bool {
-	n, _ := scanWindows(prefix, false)
+	n, _ := scanWindows(prefix, false, false)
 	return n > 0
 }

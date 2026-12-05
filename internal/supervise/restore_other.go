@@ -2,7 +2,7 @@
 
 package supervise
 
-func restoreMinimised(string) int { return 0 }
+func restoreMinimised(string, bool) int { return 0 }
 
 const windowWatch = false
 

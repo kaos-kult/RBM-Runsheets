@@ -24,6 +24,9 @@ type Options struct {
 	// set, a window with that title that gets minimised is restored within
 	// two seconds (Windows only), so the screen can't be left minimised.
 	KeepRestored string
+	// Maximise keeps that window maximised too (the "window" screen mode),
+	// rather than only un-minimised; a kiosk window is full screen already.
+	Maximise bool
 	// ReadyURL, if set, must answer before the browser is opened, so the
 	// window never starts on an error page.
 	ReadyURL string
@@ -82,8 +85,12 @@ func Run(ctx context.Context, o Options) error {
 				case <-ctx.Done():
 					return
 				case <-t.C:
-					if n := restoreMinimised(o.KeepRestored); n > 0 {
-						o.Log.Printf("studio screen was minimised; restored it")
+					if n := restoreMinimised(o.KeepRestored, o.Maximise); n > 0 {
+						if o.Maximise {
+							o.Log.Printf("studio screen wasn't maximised; maximised it")
+						} else {
+							o.Log.Printf("studio screen was minimised; restored it")
+						}
 					}
 				}
 			}
