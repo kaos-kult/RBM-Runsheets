@@ -154,8 +154,65 @@ func (a *App) dealForm(w http.ResponseWriter, r *http.Request, u User) {
 			mine = append(mine, c)
 		}
 	}
+	opts, lists := programmePicks(st, d, clock.BroadcastDay(a.S.Now()))
 	a.renderTitled(w, "deal", "Deal", map[string]any{"D": d, "New": id == "new", "Recordings": st.Group(d.ID),
-		"History": mine, "Msg": r.URL.Query().Get("msg")}, &u)
+		"History": mine, "Msg": r.URL.Query().Get("msg"), "ProgOptions": opts, "ProgLists": lists}, &u)
+}
+
+// progOption is one programme a deal can be limited to: shows that share a
+// name (a breakfast on several days) are one choice, as the planner matches by name.
+type progOption struct{ Name, When string }
+
+// progPick is a programme already on one of a deal's lists.
+type progPick struct {
+	Name    string
+	Unknown bool // matches no current programme (renamed or ended)
+}
+
+// progList is one of a deal's programme lists, as the deal page shows it.
+type progList struct {
+	Field, Label, Help string
+	Picks              []progPick
+}
+
+func programmePicks(st *model.Station, d *model.Deal, today clock.Date) ([]progOption, []progList) {
+	days := map[string][]string{}
+	var current []*model.Programme
+	for _, p := range st.Programmes {
+		if !p.ActiveTo.IsZero() && p.ActiveTo.Before(today) {
+			continue
+		}
+		current = append(current, p)
+		day := p.Weekday
+		if len(day) > 3 {
+			day = day[:3]
+		}
+		days[p.Name] = append(days[p.Name], day+" "+p.Start)
+	}
+	var opts []progOption
+	for name, when := range days {
+		opts = append(opts, progOption{name, strings.Join(when, ", ")})
+	}
+	sort.Slice(opts, func(i, j int) bool { return strings.ToLower(opts[i].Name) < strings.ToLower(opts[j].Name) })
+	picks := func(names []string) []progPick {
+		var out []progPick
+		for _, n := range names {
+			known := false
+			for _, p := range current {
+				if model.MatchesProgramme(p, []string{n}) {
+					known = true
+					break
+				}
+			}
+			out = append(out, progPick{n, !known})
+		}
+		return out
+	}
+	return opts, []progList{
+		{"allowed", "Only on these programmes", "Leave empty for any programme.", picks(d.AllowedProgrammes)},
+		{"excluded", "Never on these programmes", "", picks(d.ExcludedProgrammes)},
+		{"required", "Always on these programmes", "Placed in each airing of these first, while it has plays left.", picks(d.RequiredProgrammes)},
+	}
 }
 
 var idRx = regexp.MustCompile(`[^A-Za-z0-9_-]+`)

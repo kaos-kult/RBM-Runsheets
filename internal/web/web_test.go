@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"encoding/binary"
+	"html/template"
 	"io"
 	"log"
 	"math"
@@ -331,5 +332,49 @@ func TestEndAndBringBackProgramme(t *testing.T) {
 	st, _ = s.srv.DB.Station()
 	if !st.Programme("SUN-0800").ActiveTo.IsZero() {
 		t.Fatal("Bring back should clear the end date")
+	}
+}
+
+// The deal page picks programmes from the grid instead of typed names.
+func TestDealProgrammePickers(t *testing.T) {
+	s := newSite(t)
+	s.login("Max", "battery staple")
+	st, _ := s.srv.DB.Station()
+	name := st.Programme("SUN-0800").Name
+	vals := url.Values{"sponsor": {"Blue Mountains Bakery"}, "status": {"active"}, "obligation": {"target"},
+		"quota": {"3"}, "quotaKind": {"week"}, "maxPerHour": {"1"},
+		"allowed":  {name, "", strings.ToUpper(name), "Old Show That Was Renamed"}, // one tag each; repeats dropped
+		"required": {name}}
+	if _, body := s.post("/deals/new", vals); !strings.Contains(body, "Saved") {
+		t.Fatalf("not saved: %.300s", body)
+	}
+	st, _ = s.srv.DB.Station()
+	var d *model.Deal
+	for _, x := range st.Deals {
+		if x.Sponsor == "Blue Mountains Bakery" {
+			d = x
+		}
+	}
+	if d == nil || len(d.AllowedProgrammes) != 2 || d.AllowedProgrammes[0] != name || len(d.RequiredProgrammes) != 1 {
+		t.Fatalf("lists stored wrongly: %+v", d)
+	}
+	_, body := s.get("/deals/" + d.ID)
+	for _, want := range []string{
+		`<option value="` + template.HTMLEscapeString(name) + `">`,    // choose from the grid
+		`aria-label="Remove ` + template.HTMLEscapeString(name) + `"`, // remove a tag
+		`class="tag unknown"`, // a name that no longer matches is flagged
+		`/static/picker.js`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("deal page lacks %q", want)
+		}
+	}
+	// The old ";" style still reads.
+	vals.Del("required")
+	vals.Set("allowed", name+"; Another")
+	s.post("/deals/"+d.ID, vals)
+	st, _ = s.srv.DB.Station()
+	if got := st.Deal(d.ID); len(got.AllowedProgrammes) != 2 || len(got.RequiredProgrammes) != 0 {
+		t.Fatalf("after re-save: %+v / %+v", got.AllowedProgrammes, got.RequiredProgrammes)
 	}
 }

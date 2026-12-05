@@ -97,3 +97,18 @@ body:has(.login) main { max-width:460px; margin-top:60px; }
   th { background:#eee !important; color:#000 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   tr:nth-child(even) td { background:none !important; }
 }
+
+/* programme pickers on the deal page */
+fieldset.picker { border:0; padding:0; margin:12px 0 0; min-width:0; }
+fieldset.picker legend { font-weight:600; padding:0; margin-bottom:4px; }
+.picks { list-style:none; display:flex; flex-wrap:wrap; gap:6px; margin:0 0 6px; padding:0; }
+.picks li.tag { display:inline-flex; align-items:center; gap:2px; padding:2px 2px 2px 11px; border-radius:16px;
+  background:#ece2c8; border:1px solid #d6c497; font-size:14px; }
+.picks li.tag.unknown { background:#fff0cc; border-color:#e6c06a; border-style:dashed; }
+.picks li.tag.unknown span::after { content:" (not found)"; color:var(--warn); font-size:12px; }
+.picks li.tag button.x { padding:0 8px; min-width:28px; height:26px; border:0; border-radius:13px; background:transparent;
+  box-shadow:none; font:700 17px/1 var(--sans); color:var(--muted); }
+.picks li.tag button.x:hover { background:rgba(163,39,29,.12); color:var(--bad); }
+.picks li.none { padding:3px 0; }
+.picks li.tag ~ li.none { display:none; }
+fieldset.picker select { max-width:100%; }

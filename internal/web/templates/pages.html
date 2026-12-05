@@ -55,11 +55,11 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 <label for="end">End date</label><input type="date" id="end" name="end" value="{{dateIn $x.End}}">
 <label class="check"><input type="checkbox" name="counts" {{if $x.Counts}}checked{{end}}> Counts toward the 5-minute limit</label>
 </div><div>
-<label for="allowed">Only on these programmes</label><input type="text" id="allowed" name="allowed" value="{{join $x.AllowedProgrammes "; "}}">
-<p class="help">Programme names separated by ;. Leave empty for any programme.</p>
-<label for="excluded">Never on these programmes</label><input type="text" id="excluded" name="excluded" value="{{join $x.ExcludedProgrammes "; "}}">
-<label for="hours">Only between these hours</label><input type="text" id="hours" name="hours" value="{{$x.AllowedHours}}" placeholder="e.g. 18-24">
-<label for="required">Always on these programmes</label><input type="text" id="required" name="required" value="{{join $x.RequiredProgrammes "; "}}">
+{{range $l := $d.ProgLists}}<fieldset class="picker" data-field="{{$l.Field}}"><legend>{{$l.Label}}</legend>
+<ul class="picks" aria-live="polite">{{range $l.Picks}}<li class="tag{{if .Unknown}} unknown{{end}}"{{if .Unknown}} title="No current programme has this name: it may have been renamed or ended."{{end}}><span>{{.Name}}</span><input type="hidden" name="{{$l.Field}}" value="{{.Name}}"><button type="button" class="x" aria-label="Remove {{.Name}}">×</button></li>{{end}}<li class="none muted small">{{if eq $l.Field "allowed"}}Any programme{{else}}None{{end}}</li></ul>
+<select name="{{$l.Field}}" aria-label="Add a programme to “{{$l.Label}}”"><option value="">+ Add a programme…</option>{{range $d.ProgOptions}}<option value="{{.Name}}">{{.Name}} ({{.When}})</option>{{end}}</select>
+{{if $l.Help}}<p class="help">{{$l.Help}}</p>{{end}}</fieldset>
+{{end}}<label for="hours">Only between these hours</label><input type="text" id="hours" name="hours" value="{{$x.AllowedHours}}" placeholder="e.g. 18-24">
 <label for="events">Only in the week before these dates</label><input type="text" id="events" name="events" value="{{range $i, $e := $x.EventDates}}{{if $i}}; {{end}}{{dateIn $e}}{{end}}" placeholder="e.g. 2026-12-20; 2027-01-17">
 <label for="leadDays">Days before each event</label><input type="number" id="leadDays" name="leadDays" min="0" value="{{$x.LeadDays}}">
 <label for="maxPerHour">Most plays in one hour</label><input type="number" id="maxPerHour" name="maxPerHour" min="1" value="{{$x.MaxPerHour}}">
@@ -69,6 +69,7 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 <label for="priority">Priority (higher goes first among equals)</label><input type="number" id="priority" name="priority" value="{{$x.Priority}}">
 </div></div>
 <p><button class="primary">Save</button></p></form>
+<script src="/static/picker.js"></script>
 {{if not $d.New}}<h2>Recordings</h2><table><tr><th>Title</th><th>Status</th><th class="r">Length</th><th>Listen</th></tr>
 {{range $d.Recordings}}<tr><td><a href="/recordings/{{.ID}}">{{.Title}}</a></td><td><span class="pill {{.Status}}">{{.Status}}</span></td><td class="r">{{mmss .DurationMS}}</td>
 <td>{{if .SHA256}}<audio controls preload="none" src="/audio/{{.SHA256}}"></audio>{{end}}</td></tr>

@@ -345,11 +345,18 @@ func formDate(r *http.Request, name string) (clock.Date, error) {
 	return clock.ParseDate(strings.TrimSpace(r.FormValue(name)))
 }
 
+// formList reads a list field: one value per item (the programme pickers), or
+// items separated by ";" in one box. Repeats are dropped.
 func formList(r *http.Request, name string) []string {
+	_ = r.ParseForm()
 	var out []string
-	for _, p := range strings.Split(r.FormValue(name), ";") {
-		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
+	seen := map[string]bool{}
+	for _, v := range r.Form[name] {
+		for _, p := range strings.Split(v, ";") {
+			if p = strings.TrimSpace(p); p != "" && !seen[strings.ToLower(p)] {
+				seen[strings.ToLower(p)] = true
+				out = append(out, p)
+			}
 		}
 	}
 	return out
