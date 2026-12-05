@@ -229,3 +229,32 @@ func TestLatePlanningOfCurrentHour(t *testing.T) {
 		t.Fatal("with under 15 minutes left the current hour stays empty")
 	}
 }
+
+// Each shortfall says which kind of problem it is, so the pages can advise.
+func TestShortfallReasons(t *testing.T) {
+	st := testStation(t)
+	st.Deal("D03").AllowedProgrammes = []string{"Show That Was Renamed"}
+	st.Deal("D05").AllowedHours = "12-14"
+	st.Deal("D06").Quota = 100 // more than one per hour across every hour
+	var recs []*model.Recording
+	for _, r := range st.Recordings {
+		if r.Group != "D04" {
+			recs = append(recs, r)
+		}
+	}
+	st.Recordings = recs
+	if err := st.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	res := Run(Input{Station: st, Now: clock.At(monday, 5*60)})
+	got := map[string]string{}
+	for _, sf := range res.Shortfalls {
+		got[sf.Deal] = sf.Why
+	}
+	want := map[string]string{"D03": WhyProgrammes, "D04": WhyRecording, "D05": WhyHours, "D06": WhyLimits}
+	for d, w := range want {
+		if got[d] != w {
+			t.Errorf("%s: why %q, want %q (all: %+v)", d, got[d], w, res.Shortfalls)
+		}
+	}
+}

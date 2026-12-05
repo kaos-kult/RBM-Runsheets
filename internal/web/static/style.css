@@ -112,3 +112,7 @@ fieldset.picker legend { font-weight:600; padding:0; margin-bottom:4px; }
 .picks li.none { padding:3px 0; }
 .picks li.tag ~ li.none { display:none; }
 fieldset.picker select { max-width:100%; }
+
+/* couldn't-be-planned table on the dashboard */
+.pill.contracted { background:#f8d6d0; border-color:#e6a89f; } .pill.target { background:#ece2c8; } .pill.filler { background:#eee7d6; color:var(--muted); }
+table.short td:last-child { min-width:280px; }

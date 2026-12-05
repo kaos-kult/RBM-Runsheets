@@ -30,6 +30,8 @@ type Shortfall struct {
 	Count  int        `json:"count"`
 	Stage  string     `json:"stage"` // plan / recovery
 	Reason string     `json:"reason"`
+	Why    string     `json:"why,omitempty"`   // one of the Why… kinds
+	Hours  int        `json:"hours,omitempty"` // sponsored hours left that the deal could use
 }
 
 // Result is the new allotment list plus anything that could not be placed.
@@ -502,35 +504,71 @@ func (p *planner) planWeek(w clock.Date) {
 	}
 	for _, d := range order {
 		if need[d.ID] > 0 {
-			p.short = append(p.short, Shortfall{Deal: d.ID, Week: w, Count: need[d.ID], Stage: "plan",
-				Reason: p.whyNot(d, future)})
+			why, reason, hours := p.whyNot(d, future)
+			p.short = append(p.short, Shortfall{Deal: d.ID, Week: w, Count: need[d.ID], Stage: "plan", Why: why, Reason: reason, Hours: hours})
 		}
 	}
 }
 
-func (p *planner) whyNot(d *model.Deal, slots []Slot) string {
-	eligible, recording := 0, 0
+// Shortfall kinds, so the pages can say what to do about each.
+const (
+	WhyDates      = "dates"      // the deal's dates or event window leave no sponsored hours
+	WhyRecording  = "recording"  // no confirmed recording for the days it could play
+	WhyProgrammes = "programmes" // its programme lists rule out every hour
+	WhyHours      = "hours"      // its hour limit rules out every hour
+	WhyLimits     = "limits"     // most-per-hour / most-per-programme reached
+	WhyFull       = "full"       // every hour it may use is full
+	WhyRecovery   = "recovery"   // a missed spot found no room within the recovery time
+)
+
+func (p *planner) whyNot(d *model.Deal, slots []Slot) (string, string, int) {
+	open, withRec, progOK, hourOK, eligible := 0, 0, 0, 0, 0
 	for _, s := range slots {
 		if !s.Sponsorship || !d.Active(s.Day) {
 			continue
 		}
-		recording++
-		if p.eligible(d, s) {
+		open++
+		if p.dur(d.ID, s.Day) == 0 {
+			continue
+		}
+		withRec++
+		inProg := (len(d.AllowedProgrammes) == 0 || model.MatchesProgramme(s.Programme, d.AllowedProgrammes)) &&
+			!(len(d.ExcludedProgrammes) > 0 && model.MatchesProgramme(s.Programme, d.ExcludedProgrammes))
+		inHour := d.HourAllowed(clock.LocalHour(s.Start))
+		if inProg {
+			progOK++
+		}
+		if inHour {
+			hourOK++
+		}
+		if inProg && inHour {
 			eligible++
 		}
 	}
 	switch {
-	case recording == 0:
-		return "no eligible hours left this week (dates, event window or no sponsorship)"
+	case open == 0 && len(d.EventDates) > 0:
+		return WhyDates, "no sponsored hours inside its event window this week", eligible
+	case open == 0:
+		return WhyDates, "no sponsored hours between its start and end dates this week", eligible
+	case withRec == 0:
+		return WhyRecording, "no confirmed recording it can use on those days", eligible
+	case progOK == 0:
+		return WhyProgrammes, "none of its allowed programmes has a sponsored hour this week", eligible
+	case hourOK == 0:
+		return WhyHours, fmt.Sprintf("no sponsored hours between %s this week", d.AllowedHours), eligible
 	case eligible == 0:
-		return "no eligible hours (programme or hour restrictions, or no valid recording)"
+		return WhyProgrammes, fmt.Sprintf("its programmes and its hours (%s) don't overlap this week", d.AllowedHours), eligible
 	}
 	for _, s := range slots {
 		if p.eligible(d, s) && p.load[s.Start.Unix()]+p.dur(d.ID, s.Day) <= p.st.Settings.TargetCapMS {
-			return "restrictions too narrow (per hour / per programme maximum reached)"
+			lim := fmt.Sprintf("%d per hour", d.MaxPerHour)
+			if d.MaxPerProgramme > 0 {
+				lim += fmt.Sprintf(", %d per programme", d.MaxPerProgramme)
+			}
+			return WhyLimits, fmt.Sprintf("its %d usable hours are used up at %s", eligible, lim), eligible
 		}
 	}
-	return fmt.Sprintf("every eligible hour is full at the %d s working target", p.st.Settings.TargetCapMS/1000)
+	return WhyFull, fmt.Sprintf("all %d hours it may use are full at the %d s working target", eligible, p.st.Settings.TargetCapMS/1000), eligible
 }
 
 // recover places a make-up allotment for each missed one, inside its deadline
@@ -609,7 +647,7 @@ func (p *planner) recover() {
 			}
 		}
 		wd, _ := clock.ParseDate(week)
-		p.short = append(p.short, Shortfall{Deal: deal, Week: wd, Count: failed[k], Stage: "recovery",
+		p.short = append(p.short, Shortfall{Deal: deal, Week: wd, Count: failed[k], Stage: "recovery", Why: WhyRecovery,
 			Reason: fmt.Sprintf("no room to make up the spot within %d hours", p.st.Settings.RecoveryHours)})
 	}
 }

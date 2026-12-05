@@ -22,8 +22,15 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 <td class="r">{{.MadeUp}}</td><td class="r">{{.Open}}</td><td class="r">{{if .Lost}}<b>{{.Lost}}</b>{{else}}0{{end}}</td>
 <td><div class="bar"><i style="width:{{pct .Played .Need}}"></i></div></td></tr>
 {{else}}<tr><td colspan="7" class="muted">No active deals.</td></tr>{{end}}</table>
-{{if $d.Shortfalls}}<h2>Couldn't be planned</h2><table><tr><th>Deal</th><th>Week</th><th class="r">Plays</th><th>Why</th></tr>
-{{range $d.Shortfalls}}<tr><td>{{.Deal}}</td><td>{{dateIn .Week}}</td><td class="r">{{.Count}}</td><td>{{.Reason}}</td></tr>{{end}}</table>{{end}}
+{{if $d.Shortfalls}}<h2>Couldn't be planned</h2>
+<p class="help">Plays that didn't fit into the plan, most important first, and what would fix each. The plan is redone after every change you save.</p>
+{{with $d.StationFull}}<div class="warnbox"><b>The station is full for the rest of this week.</b> Only {{.HoursLeft}} sponsored hour{{if ne .HoursLeft 1}}s are{{else}} is{{end}} left before the week ends, and every one is at the working target, so {{.Short}} plays across {{.Deals}} deals don't fit. Nothing on those deals needs changing: the new week starts on Monday with its own plan.
+If this list is long early in a week too, the station has sold more plays than its sponsored hours can carry: check “Next 7 days committed” above, and lower some weekly plays or sponsor more programmes.</div>{{end}}
+<table class="short"><tr><th>Sponsor</th><th>Type</th><th>Week of</th><th class="r">Plays short</th><th>Why</th><th>What to do</th></tr>
+{{range $d.Shortfalls}}<tr{{if eq .Obligation "filler"}} class="muted"{{end}}><td>{{if .DealID}}<a href="/deals/{{.DealID}}">{{.Sponsor}}</a>{{else}}{{.Sponsor}}{{end}}</td>
+<td>{{if .Obligation}}<span class="pill {{.Obligation}}">{{.Obligation}}</span>{{end}}</td><td>{{.WeekOf}}</td><td class="r">{{.Count}}</td>
+<td class="small">{{if eq .Stage "recovery"}}Missed on air: {{end}}{{.Reason}}</td>
+<td class="small">{{.Advice}}{{if .FixHref}} <a href="{{.FixHref}}">{{.FixLabel}} →</a>{{end}}</td></tr>{{end}}</table>{{end}}
 {{template "foot" .}}{{end}}
 
 {{define "deals"}}{{template "head" .}}{{$d := .Data}}

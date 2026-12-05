@@ -378,3 +378,30 @@ func TestDealProgrammePickers(t *testing.T) {
 		t.Fatalf("after re-save: %+v / %+v", got.AllowedProgrammes, got.RequiredProgrammes)
 	}
 }
+
+// "Couldn't be planned" names the sponsor, links the deal and says what to do.
+func TestShortfallsNameTheSponsorAndAdvise(t *testing.T) {
+	s := newSite(t)
+	s.login("Max", "battery staple")
+	s.post("/deals/new", url.Values{"sponsor": {"Katoomba Kites"}, "status": {"active"}, "obligation": {"contracted"},
+		"quota": {"5"}, "quotaKind": {"week"}, "maxPerHour": {"1"}, "counts": {"on"}, "allowed": {"A Show That Was Renamed"}})
+	st, _ := s.srv.DB.Station()
+	var id string
+	for _, d := range st.Deals {
+		if d.Sponsor == "Katoomba Kites" {
+			id = d.ID
+		}
+	}
+	_, body := s.get("/")
+	for _, want := range []string{
+		`<a href="/deals/` + id + `">Katoomba Kites</a>`,
+		`pill contracted`,
+		`matches no current programme`,
+		`Upload its recording`, // it has none yet
+
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("dashboard lacks %q", want)
+		}
+	}
+}

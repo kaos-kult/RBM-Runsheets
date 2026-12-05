@@ -91,8 +91,15 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request, u User) {
 		need += r.Need
 		played += r.Played
 	}
+	left := 0
+	for _, s := range plan.Slots(st, clock.BroadcastDay(now), week.AddDays(6)) {
+		if s.Sponsorship && !s.Start.Before(clock.HourStart(now)) {
+			left++
+		}
+	}
+	shortRows, stationFull := shortfallRows(st, shortfalls, clock.BroadcastDay(now), week, left)
 	a.renderTitled(w, "dashboard", "This week", map[string]any{
-		"Week": week, "Rows": rows, "Players": players, "Shortfalls": shortfalls, "PlannedAt": plannedAt,
+		"Week": week, "Rows": rows, "Players": players, "Shortfalls": shortRows, "StationFull": stationFull, "PlannedAt": plannedAt,
 		"DraftDeals": draftDeals, "DraftRecs": draftRecs, "Weekly": weekly, "NextWeek": next,
 		"Committed": committed, "Capacity": hours * st.Settings.TargetCapMS, "Pending": len(pending),
 		"Need": need, "Played": played, "Now": now, "Msg": r.URL.Query().Get("msg"),
