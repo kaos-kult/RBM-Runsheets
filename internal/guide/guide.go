@@ -184,6 +184,14 @@ func Plan(st *model.Station, slots []Slot, today clock.Date) Result {
 		}
 	}
 	res.Active = len(active)
+	// Programmes management has ended stay ended, even while the website
+	// still lists them (they shouldn't come back as "new").
+	endedSlot := map[string]bool{}
+	for _, p := range st.Programmes {
+		if !p.ActiveTo.IsZero() && p.ActiveTo.Before(today) && p.GuideID != "" {
+			endedSlot[p.GuideID+"|"+p.Weekday] = true
+		}
+	}
 	used := map[*model.Programme]bool{}
 	changed := map[*model.Programme]bool{}
 	taken := map[string]bool{}
@@ -219,6 +227,9 @@ func Plan(st *model.Station, slots []Slot, today clock.Date) Result {
 
 	for _, s := range slots {
 		p, how := find(s)
+		if p == nil && endedSlot[s.GuideID+"|"+s.Weekday] {
+			continue
+		}
 		if p == nil {
 			id := strings.ToUpper(s.Weekday[:3]) + "-" + strings.ReplaceAll(s.Start, ":", "")
 			for i := 2; taken[id]; i++ {

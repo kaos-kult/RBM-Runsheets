@@ -312,3 +312,24 @@ func TestPagesHaveFavicon(t *testing.T) {
 		t.Fatal("the dashboard has no favicon")
 	}
 }
+
+func TestEndAndBringBackProgramme(t *testing.T) {
+	s := newSite(t)
+	s.login("Sam", "correct horse")
+	if _, body := s.post("/programmes/SUN-0800/end", url.Values{"to": {"https://evil.example"}}); !strings.Contains(body, "has ended") {
+		t.Fatal("ending should say so (and redirect only to our own page)")
+	}
+	st, _ := s.srv.DB.Station()
+	if p := st.Programme("SUN-0800"); p.ActiveTo.IsZero() {
+		t.Fatal("the programme should have an end date")
+	}
+	_, body := s.get("/programmes")
+	if !strings.Contains(body, "Ended programmes (1)") {
+		t.Fatal("the ended programme should be folded away under Ended programmes")
+	}
+	s.post("/programmes/SUN-0800/end", url.Values{"back": {"1"}})
+	st, _ = s.srv.DB.Station()
+	if !st.Programme("SUN-0800").ActiveTo.IsZero() {
+		t.Fatal("Bring back should clear the end date")
+	}
+}

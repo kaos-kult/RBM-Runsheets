@@ -163,11 +163,15 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 {{if .LastSummary}}<details><summary class="small">Last changes from the website</summary><pre class="small">{{.LastSummary}}</pre></details>{{end}}
 {{else}}<p><a class="btn primary" href="/programmes/new">Add a programme</a></p>{{end}}{{end}}
 <table><tr><th>Day</th><th>Time</th><th>Programme</th><th>Studio</th><th>Sponsorship</th><th>Promo mode</th><th class="r">Due rules</th></tr>
-{{range $d.Programmes}}<tr><td>{{.Weekday}}</td><td>{{.Start}}–{{.End}}</td><td><a href="/programmes/{{.ID}}">{{.Name}}</a>{{if .GuideID}} <span class="pill">website</span>{{end}}{{if and (not .ActiveTo.IsZero) (.ActiveTo.Before $d.Today)}} <span class="pill ended">ended</span>{{end}}{{if not .GuideMissing.IsZero}} <span class="pill draft">not on website</span>{{end}}</td><td>{{.Studio}}</td>
+{{range $d.Programmes}}<tr><td>{{.Weekday}}</td><td>{{.Start}}–{{.End}}</td><td><a href="/programmes/{{.ID}}">{{.Name}}</a>{{if .GuideID}} <span class="pill">website</span>{{end}}{{if and (not .ActiveTo.IsZero) (.ActiveTo.Before $d.Today)}} <span class="pill ended">ended</span>{{end}}{{if not .GuideMissing.IsZero}} <span class="pill draft">not on website</span> <form class="inline noprint" method="post" action="/programmes/{{.ID}}/end"><input type="hidden" name="to" value="/programmes"><button class="small" title="Stop it airing from today. Nothing is deleted.">End it</button></form>{{end}}</td><td>{{.Studio}}</td>
 <td>{{if .Sponsorship}}yes{{else}}no{{end}}</td>
 <td>{{.PromoMode}}{{if .PromoSetBy}} <span class="muted small">by {{.PromoSetBy}}</span>{{end}}
 <form class="inline" method="post" action="/programmes/{{.ID}}/reset-mode"><input type="hidden" name="mode" value="{{if eq (printf "%s" .PromoMode) "auto"}}manual{{else}}auto{{end}}"><button class="small">Set {{if eq (printf "%s" .PromoMode) "auto"}}manual{{else}}automatic{{end}}</button></form></td>
 <td class="r">{{index $d.Rules .ID}}</td></tr>{{end}}</table>
+{{with $d.Ended}}<details class="noprint"><summary><b>Ended programmes ({{len .}})</b> <span class="muted small">no longer in the grid; their history is kept</span></summary>
+<table><tr><th>Day</th><th>Time</th><th>Programme</th><th>Ended</th><th></th></tr>
+{{range .}}<tr><td>{{.Weekday}}</td><td>{{.Start}}–{{.End}}</td><td><a href="/programmes/{{.ID}}">{{.Name}}</a></td><td>{{dateIn .ActiveTo}}</td>
+<td><form class="inline" method="post" action="/programmes/{{.ID}}/end"><input type="hidden" name="back" value="1"><input type="hidden" name="to" value="/programmes"><button class="small">Bring back</button></form></td></tr>{{end}}</table></details>{{end}}
 <h2>One-off changes</h2>
 <form method="post" action="/changes" class="noprint"><div class="grid2"><div>
 <label for="cd">Date</label><input type="date" id="cd" name="date" value="{{dateIn $d.Today}}">
@@ -195,7 +199,12 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 <label for="af">Active from</label><input type="date" id="af" name="activeFrom" value="{{dateIn $x.ActiveFrom}}">
 <label for="at">Active to</label><input type="date" id="at" name="activeTo" value="{{dateIn $x.ActiveTo}}">
 <p><button class="primary">Save</button></p></div></form>
-{{if not $d.New}}<h2>Due items</h2><table><tr><th>Item</th><th>When</th></tr>
+{{if not $d.New}}<h2>{{if $d.Ended}}Ended{{else}}End this programme{{end}}</h2>
+{{if $d.Ended}}<p class="warnbox">This programme ended on {{dateIn $x.ActiveTo}}. It isn't in the grid and gets no spots.</p>
+<form method="post" action="/programmes/{{$x.ID}}/end" class="noprint"><input type="hidden" name="back" value="1"><input type="hidden" name="to" value="/programmes/{{$x.ID}}"><button>Bring it back</button></form>
+{{else}}<p class="help">For a show that has finished for good. It stops airing from today and its spots move to other programmes. Nothing is deleted: its plays, reports and due rules are kept, and you can bring it back.{{if $x.GuideID}} It stays ended even while the website still lists it, so take it off the website's guide too.{{end}}</p>
+<form method="post" action="/programmes/{{$x.ID}}/end" class="noprint"><input type="hidden" name="to" value="/programmes/{{$x.ID}}"><button>End this programme</button></form>{{end}}
+<h2>Due items</h2><table><tr><th>Item</th><th>When</th></tr>
 {{range $d.Rules}}<tr><td>{{with index $d.Titles .Item}}{{.}}{{else}}{{.Item}}{{end}}</td><td>{{.Strength}}{{if .CarryForward}}, carries forward{{end}}</td></tr>{{else}}<tr><td colspan="2" class="muted">None.</td></tr>{{end}}</table>
 <h2>Its own IDs and promos</h2><table><tr><th>Title</th><th>Kind</th><th>Listen</th></tr>
 {{range $d.Own}}<tr><td><a href="/recordings/{{.ID}}">{{.Title}}</a></td><td>{{.Kind}}</td><td>{{if .SHA256}}<audio controls preload="none" src="/audio/{{.SHA256}}"></audio>{{end}}</td></tr>{{else}}<tr><td colspan="3" class="muted">None.</td></tr>{{end}}</table>{{end}}

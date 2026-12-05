@@ -186,6 +186,7 @@ func (a *App) Handler() http.Handler {
 	page("GET /programmes/{id}", a.programmeForm)
 	page("POST /programmes/{id}", a.programmeSave)
 	page("POST /programmes/{id}/reset-mode", a.programmeResetMode)
+	page("POST /programmes/{id}/end", a.programmeEnd)
 	page("POST /guide/check", a.guideCheck)
 	page("POST /guide/apply", a.guideApply)
 	page("POST /guide/ignore", a.guideIgnore)

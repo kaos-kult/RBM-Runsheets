@@ -150,3 +150,19 @@ func TestEmptyFeedChangesNothing(t *testing.T) {
 		t.Fatalf("an empty feed must change nothing: %+v", r)
 	}
 }
+
+// A programme ended here stays ended while the website still lists it.
+func TestEndedProgrammeStaysEnded(t *testing.T) {
+	slots, _ := Parse([]byte(sample))
+	sonic := prog("SAT-1400", "Sonic Sounds", "Saturday", "14:00", "16:00")
+	sonic.GuideID, sonic.ActiveTo = "96", today.AddDays(-1)
+	other := prog("SAT-1830", "Drum and Bass", "Saturday", "18:30", "22:00")
+	other.GuideID = "45"
+	st := grid(t, sonic, other)
+	r := Plan(st, slots, today)
+	for _, p := range r.Programmes {
+		if p.GuideID == "96" {
+			t.Fatalf("an ended programme must not come back as new: %+v", p)
+		}
+	}
+}

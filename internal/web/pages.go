@@ -539,6 +539,15 @@ func (a *App) programmes(w http.ResponseWriter, r *http.Request, u User) {
 		return progs[i].StartMin < progs[j].StartMin
 	})
 	today := clock.BroadcastDay(a.S.Now())
+	var running, ended []*model.Programme
+	for _, p := range progs {
+		if !p.ActiveTo.IsZero() && p.ActiveTo.Before(today) {
+			ended = append(ended, p)
+		} else {
+			running = append(running, p)
+		}
+	}
+	progs = running
 	var changes []model.ProgrammeChange
 	for _, c := range st.Changes {
 		if !c.Date.Before(today.AddDays(-7)) {
@@ -557,7 +566,7 @@ func (a *App) programmes(w http.ResponseWriter, r *http.Request, u User) {
 		}
 	}
 	a.renderTitled(w, "programmes", "Programmes", map[string]any{"Programmes": progs, "Changes": changes, "Names": names,
-		"Rules": ids, "Today": today, "Msg": r.URL.Query().Get("msg"), "Guide": a.S.GuideState()}, &u)
+		"Rules": ids, "Today": today, "Msg": r.URL.Query().Get("msg"), "Guide": a.S.GuideState(), "Ended": ended}, &u)
 }
 
 // guideCheck reads the website's program guide now (design 4.7).
@@ -619,8 +628,43 @@ func (a *App) programmeForm(w http.ResponseWriter, r *http.Request, u User) {
 			own = append(own, rec)
 		}
 	}
+	today := clock.BroadcastDay(a.S.Now())
 	a.renderTitled(w, "programme", "Programme", map[string]any{"P": p, "New": id == "new", "Rules": rules, "Titles": titles,
-		"Own": own, "Msg": r.URL.Query().Get("msg")}, &u)
+		"Own": own, "Msg": r.URL.Query().Get("msg"), "Ended": p != nil && !p.ActiveTo.IsZero() && p.ActiveTo.Before(today)}, &u)
+}
+
+// programmeEnd ends a programme from today, or brings an ended one back.
+// Nothing is deleted: its plays, reports and due rules still refer to it.
+func (a *App) programmeEnd(w http.ResponseWriter, r *http.Request, u User) {
+	st, ok := a.station(w)
+	if !ok {
+		return
+	}
+	old := st.Programme(r.PathValue("id"))
+	if old == nil {
+		http.NotFound(w, r)
+		return
+	}
+	p := *old
+	today := clock.BroadcastDay(a.S.Now())
+	msg := ""
+	if r.FormValue("back") == "1" {
+		p.ActiveTo = clock.Date{}
+		msg = p.Name + " is back in the grid."
+	} else {
+		p.ActiveTo = today.AddDays(-1)
+		msg = p.Name + " has ended. It no longer airs from today, and its spots move to other programmes."
+	}
+	if err := a.S.DB.PutEntity("programme", p.ID, p, u.Name); err != nil {
+		a.fail(w, err)
+		return
+	}
+	a.S.Replan()
+	to := r.FormValue("to")
+	if to != "/programmes" && to != "/programmes/"+p.ID {
+		to = "/programmes" // only ever back to our own pages
+	}
+	back(w, r, to, msg)
 }
 
 func (a *App) programmeSave(w http.ResponseWriter, r *http.Request, u User) {
