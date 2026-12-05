@@ -299,3 +299,16 @@ func TestConfirmDraftsFromFullList(t *testing.T) {
 		t.Fatalf("the full list should offer to confirm its drafts (%d)", code)
 	}
 }
+
+func TestPagesHaveFavicon(t *testing.T) {
+	s := newSite(t)
+	for _, path := range []string{"/login"} {
+		if _, body := s.get(path); !strings.Contains(body, `rel="icon"`) {
+			t.Fatalf("%s has no favicon", path)
+		}
+	}
+	s.login("Sam", "correct horse")
+	if _, body := s.get("/"); !strings.Contains(body, `rel="icon"`) {
+		t.Fatal("the dashboard has no favicon")
+	}
+}
