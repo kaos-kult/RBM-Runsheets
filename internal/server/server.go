@@ -450,6 +450,9 @@ func (s *Server) applyEvents(p *store.PlayerInfo, recs []model.LogRecord, st *mo
 		case "fault":
 			s.alert("fault", fmt.Sprintf("Fault reported in Studio %s", p.Studio),
 				fmt.Sprintf("%s – %s %s", r.At.In(clock.Sydney).Format("Mon 2 Jan 15:04"), r.Event.Value, r.Event.Note), "urgent")
+		case "wrong_programme":
+			s.alert("wrong_programme", fmt.Sprintf("Studio %s: wrong programme on screen", p.Studio),
+				fmt.Sprintf("%s – %s", r.At.In(clock.Sydney).Format("Mon 2 Jan 15:04"), r.Event.Note), "high")
 		case "restart":
 			// More than 3 restarts in an hour means the player keeps failing (design 11).
 			recent, _ := s.DB.Records("event", r.At.Add(-time.Hour), r.At.Add(time.Second))

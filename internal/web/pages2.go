@@ -159,7 +159,7 @@ func (a *App) logNote(w http.ResponseWriter, r *http.Request, u User) {
 		a.fail(w, err)
 		return
 	}
-	back(w, r, "/log?day="+r.FormValue("day"), "Note added. The log entry itself is unchanged (R51).")
+	back(w, r, "/log?day="+r.FormValue("day"), "Note added. The log entry itself is unchanged.")
 }
 
 // compliance shows counted seconds per clock hour, from what aired (R53).

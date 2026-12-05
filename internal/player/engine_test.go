@@ -9,6 +9,8 @@ import (
 	"io"
 	"log"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -420,5 +422,59 @@ func TestVolumeCheck(t *testing.T) {
 	r.eng.CheckDevice(DeviceStatus{Name: "Desk channel (USB Audio)", Volume: 1})
 	if r.eng.State().VolumeWarn != "" {
 		t.Fatal("the warning should clear when put right")
+	}
+}
+
+// Report a problem: "Something else" needs words, and "Wrong programme shown"
+// records what the screen showed and the presenter's own show.
+func TestProblemReports(t *testing.T) {
+	r := newRig(t, 0)
+	srv := httptest.NewServer(r.eng.Handler())
+	defer srv.Close()
+	send := func(body string) int {
+		req, _ := http.NewRequest("POST", srv.URL+"/problem", strings.NewReader(body))
+		req.Header.Set("X-RBM-Studio", "1")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if send(`{"kind":"Something else","note":"  "}`) == 200 {
+		t.Fatal("Something else without a message must be refused")
+	}
+	if send(`{"kind":"Wrong programme shown"}`) == 200 {
+		t.Fatal("a wrong-programme report must say which show")
+	}
+	if send(`{"kind":"Something else","note":"Mic 2 crackles"}`) != 200 ||
+		send(`{"kind":"Wrong programme shown","show":"Tomorrow Show","regular":true}`) != 200 {
+		t.Fatal("valid reports should be accepted")
+	}
+	r.clk.set(clock.At(monday, 23*60+30)) // off air
+	send(`{"kind":"Wrong programme shown","show":"Night Owls","regular":false}`)
+	recs, _ := r.store.LogAfter(0, 1000)
+	var notes []string
+	for _, x := range recs {
+		if x.Event != nil && (x.Event.Kind == "fault" || x.Event.Kind == "wrong_programme") {
+			notes = append(notes, x.Event.Kind+": "+x.Event.Value+" | "+x.Event.Note)
+		}
+	}
+	all := strings.Join(notes, "\n")
+	for _, want := range []string{
+		"fault: Something else | Mic 2 crackles",
+		"Screen showed: Late Show (Monday 21:00–23:00). Presenter's show: Tomorrow Show, their regular weekly slot.",
+		"Screen showed: Off air, no programme. Presenter's show: Night Owls, just this once.",
+	} {
+		if !strings.Contains(all, want) {
+			t.Fatalf("log lacks %q:\n%s", want, all)
+		}
+	}
+	// The presenter picks their show from the current programmes.
+	resp, _ := http.Get(srv.URL + "/programmes")
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(b), "Tomorrow Show") {
+		t.Fatalf("programme names: %s", b)
 	}
 }

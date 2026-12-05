@@ -23,7 +23,7 @@ type LogRecord struct {
 
 // Event is a non-play log entry.
 type Event struct {
-	Kind      string `json:"kind"` // promo_mode / show_ack / fault / restart / device / volume / clock
+	Kind      string `json:"kind"` // promo_mode / show_ack / fault / wrong_programme / restart / device / volume / clock
 	Programme string `json:"programme,omitempty"`
 	Value     string `json:"value,omitempty"`
 	Note      string `json:"note,omitempty"`

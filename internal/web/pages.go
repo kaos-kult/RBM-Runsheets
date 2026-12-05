@@ -99,7 +99,7 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request, u User) {
 	}
 	shortRows, stationFull := shortfallRows(st, shortfalls, clock.BroadcastDay(now), week, left)
 	a.renderTitled(w, "dashboard", "This week", map[string]any{
-		"Week": week, "Rows": rows, "Players": players, "Shortfalls": shortRows, "StationFull": stationFull, "PlannedAt": plannedAt,
+		"Week": week, "Rows": rows, "Players": players, "Shortfalls": shortRows, "StationFull": stationFull, "Reports": a.studioReports(now), "PlannedAt": plannedAt,
 		"DraftDeals": draftDeals, "DraftRecs": draftRecs, "Weekly": weekly, "NextWeek": next,
 		"Committed": committed, "Capacity": hours * st.Settings.TargetCapMS, "Pending": len(pending),
 		"Need": need, "Played": played, "Now": now, "Msg": r.URL.Query().Get("msg"),

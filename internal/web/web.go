@@ -215,6 +215,7 @@ func (a *App) Handler() http.Handler {
 	page("GET /plan/hour", a.planHour)
 	page("GET /log", a.logPage)
 	page("POST /log/note", a.logNote)
+	page("POST /reports/done", a.reportDone)
 	page("GET /compliance", a.compliance)
 	page("GET /reports", a.reports)
 	page("GET /reports/sponsor", a.sponsorReport)

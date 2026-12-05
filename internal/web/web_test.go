@@ -406,3 +406,28 @@ func TestShortfallsNameTheSponsorAndAdvise(t *testing.T) {
 		}
 	}
 }
+
+// A presenter's report shows on This week with advice, until it's marked dealt with.
+func TestStudioReportsOnDashboard(t *testing.T) {
+	s := newSite(t)
+	s.login("Max", "battery staple")
+	rec := model.LogRecord{Seq: 1, Player: "studio-B", Type: "event", At: s.srv.Now().Add(-time.Hour),
+		Event: &model.Event{Kind: "wrong_programme", Value: "Night Owls",
+			Note: "Screen showed: Off air, no programme. Presenter's show: Night Owls, their regular weekly slot."}}
+	rec.Hash = rec.ComputeHash()
+	if _, err := s.srv.DB.AddLog("studio-B", []model.LogRecord{rec}); err != nil {
+		t.Fatal(err)
+	}
+	_, body := s.get("/")
+	for _, want := range []string{"Reported from the studios", "Wrong programme on screen", "Studio B", "Presenter&#39;s show: Night Owls", "program guide"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("dashboard lacks %q", want)
+		}
+	}
+	if _, body := s.post("/reports/done", url.Values{"player": {"studio-B"}, "seq": {"1"}, "note": {"Moved to Friday on the website"}}); !strings.Contains(body, "dealt with") {
+		t.Fatal("marking dealt with should say so")
+	}
+	if _, body := s.get("/"); strings.Contains(body, "Reported from the studios") {
+		t.Fatal("a report marked dealt with should leave the dashboard")
+	}
+}

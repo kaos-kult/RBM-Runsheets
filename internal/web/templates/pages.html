@@ -11,6 +11,11 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 <div class="tile">Alerts waiting to send<b>{{$d.Pending}}</b></div>
 <div class="tile">Last planned<b class="small">{{$d.PlannedAt}}</b></div>
 </div>
+{{if $d.Reports}}<h2>Reported from the studios</h2>
+<p class="help">Problems presenters sent with “Report a problem” (and faults the studio screens found) in the last 14 days. Mark each one dealt with once it's sorted.</p>
+<table class="short"><tr><th>When</th><th>Studio</th><th>What</th><th>Details</th><th>What to do</th><th></th></tr>
+{{range $d.Reports}}<tr><td>{{local .At}}</td><td>{{.Studio}}</td><td><b>{{.What}}</b></td><td class="small">{{.Detail}}</td><td class="small">{{.Advice}}{{if eq .What "Wrong programme on screen"}} <a href="/programmes">Programmes →</a>{{end}}</td>
+<td><form class="inline noprint" method="post" action="/reports/done"><input type="hidden" name="player" value="{{.Player}}"><input type="hidden" name="seq" value="{{.Seq}}"><input type="text" name="note" placeholder="What you did (optional)" aria-label="what you did" style="max-width:180px"> <button class="small">Dealt with</button></form></td></tr>{{end}}</table>{{end}}
 <h2>Studio players</h2>
 <table><tr><th>Studio</th><th>Mode</th><th>Last seen</th><th>Clock</th><th>Sound output</th><th>Problem</th></tr>
 {{range $d.Players}}<tr><td>{{.Studio}}</td><td><span class="pill {{.Mode}}">{{if eq .Mode "test"}}test mode{{else}}on air{{end}}</span></td>

@@ -3,6 +3,7 @@ package player
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"sort"
 	"strings"
@@ -268,6 +269,8 @@ func (e *Engine) Handler() http.Handler {
 		Openers  bool   `json:"openers"`
 		Kind     string `json:"kind"`
 		Note     string `json:"note"`
+		Show     string `json:"show"`
+		Regular  bool   `json:"regular"`
 	}
 	// Each request decodes into its own value; nothing is shared between requests.
 	read := func(r *http.Request) (reqBody, error) {
@@ -326,9 +329,25 @@ func (e *Engine) Handler() http.Handler {
 		if err != nil {
 			return nil, err
 		}
-		e.Problem(body.Kind, body.Note)
+		note := strings.TrimSpace(body.Note)
+		if len(note) > 1000 {
+			note = note[:1000]
+		}
+		if body.Kind == "Wrong programme shown" {
+			show := strings.TrimSpace(body.Show)
+			if show == "" {
+				return nil, errors.New("say which show you're presenting")
+			}
+			e.WrongProgramme(show, body.Regular, note)
+			return nil, nil
+		}
+		if body.Kind == "Something else" && note == "" {
+			return nil, errors.New("write what went wrong")
+		}
+		e.Problem(body.Kind, note)
 		return nil, nil
 	})
+	mux.HandleFunc("GET /programmes", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, e.ProgrammeNames()) })
 	return mux
 }
 

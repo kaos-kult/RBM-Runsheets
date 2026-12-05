@@ -221,6 +221,14 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
 .problemopts { display:flex; flex-wrap:wrap; gap:12px; }
 .problemopts button { min-height:60px; font-size:22px; }
 .problemopts button.on { box-shadow:0 0 0 4px var(--red), 0 5px 0 #7a6440; }
+.problemmore { margin-top:18px; }
+.problemmore label { display:block; font-weight:600; margin:10px 0 6px; }
+.problemmore input[type=text], .problemmore input:not([type]), .problemmore textarea { width:100%; font:24px var(--sans); padding:12px 14px; border-radius:12px;
+  border:2px solid var(--brass); background:#fffdf4; color:var(--ink); }
+.slotchoice { display:flex; gap:28px; flex-wrap:wrap; margin-top:12px; }
+.slotchoice label { display:flex; align-items:center; gap:10px; font-weight:500; margin:0; }
+.slotchoice input { width:28px; height:28px; accent-color:#f2b544; }
+.problemerr { color:#ff9a8a; font-weight:700; min-height:1em; }
 /* bulbs round the start-of-show card */
 .marquee::after { content:""; position:absolute; inset:6px; border-radius:18px; pointer-events:none;
   background:repeating-linear-gradient(90deg, #ffe066 0 8px, transparent 8px 24px) top/100% 4px no-repeat,
@@ -307,8 +315,18 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
    <div class="actions"><button class="primary" id="modeYes">Switch</button><button onclick="hide('modebox')">Cancel</button></div></div></div>
 
   <div class="overlay" id="problembox"><div class="card">
-   <h2>Report a problem</h2><p>Choose what's wrong (optional), then Send. The station is told within about a minute.</p>
+   <h2>Report a problem</h2><p>Choose what's wrong, then Send. The station is told within about a minute.</p>
    <div class="problemopts" id="problemopts"></div>
+   <div id="wrongprog" class="problemmore" hidden>
+    <p>The screen shows: <b id="shownProg"></b></p>
+    <label for="myShow">Which show are you presenting?</label>
+    <input id="myShow" list="progNames" autocomplete="off" placeholder="Start typing your show's name"><datalist id="progNames"></datalist>
+    <div class="slotchoice"><label><input type="radio" name="slot" value="regular" checked> It's on at this time every week</label>
+     <label><input type="radio" name="slot" value="once"> Just this once</label></div>
+   </div>
+   <div class="problemmore"><label for="problemNote" id="noteLabel">Anything else we should know? (optional)</label>
+    <textarea id="problemNote" rows="3" maxlength="1000"></textarea></div>
+   <p class="problemerr" id="problemErr"></p>
    <div class="actions"><button class="primary" onclick="sendProblem()">Send</button><button onclick="hide('problembox')">Cancel</button></div></div></div>
  </div>
 
@@ -486,11 +504,39 @@ function askMode(m) {
 }
 function openProblem() {
   problemKind = '';
-  const o = $('problemopts'); o.replaceChildren(...['No sound', 'Wrong item played', 'Screen frozen', 'Something else'].map(k => {
-    const b = document.createElement('button'); b.textContent = k; b.onclick = () => { problemKind = k; [...o.children].forEach(x=>x.classList.toggle('on', x===b)); }; return b; }));
+  $('problemNote').value = ''; $('myShow').value = ''; $('problemErr').textContent = '';
+  document.querySelector('input[name=slot][value=regular]').checked = true;
+  const o = $('problemopts'); o.replaceChildren(...['No sound', 'Wrong item played', 'Screen frozen', 'Wrong programme shown', 'Something else'].map(k => {
+    const b = document.createElement('button'); b.textContent = k;
+    b.onclick = () => { problemKind = k; [...o.children].forEach(x=>x.classList.toggle('on', x===b)); problemFields(); }; return b; }));
+  problemFields();
+  fetch('/programmes').then(r => r.json()).then(names => {
+    $('progNames').replaceChildren(...(names||[]).map(n => { const o = document.createElement('option'); o.value = n; return o; }));
+  }).catch(() => {});
   show('problembox');
 }
-function sendProblem() { hide('problembox'); post('/problem', {kind: problemKind}).then(() => flash('Sent. The station has been told.')); }
+// Show the parts of the form that the chosen problem needs.
+function problemFields() {
+  const wrong = problemKind === 'Wrong programme shown', other = problemKind === 'Something else';
+  $('wrongprog').hidden = !wrong;
+  $('shownProg').textContent = S && S.onAir ? S.programme : 'Off air, no programme';
+  $('noteLabel').textContent = other ? 'What went wrong?' : 'Anything else we should know? (optional)';
+  $('problemErr').textContent = '';
+  if (wrong) $('myShow').focus(); else if (other) $('problemNote').focus();
+}
+async function sendProblem() {
+  const body = {kind: problemKind, note: $('problemNote').value.trim()};
+  if (problemKind === 'Wrong programme shown') {
+    body.show = $('myShow').value.trim();
+    body.regular = document.querySelector('input[name=slot]:checked').value === 'regular';
+    if (!body.show) { $('problemErr').textContent = 'Type the name of the show you’re presenting.'; $('myShow').focus(); return; }
+  }
+  if (problemKind === 'Something else' && !body.note) { $('problemErr').textContent = 'Write a few words about what went wrong.'; $('problemNote').focus(); return; }
+  const r = await fetch('/problem', {method:'POST', headers:{'Content-Type':'application/json','X-RBM-Studio':'1'}, body:JSON.stringify(body)}).catch(() => null);
+  if (!r || !r.ok) { const j = r && await r.json().catch(() => null); $('problemErr').textContent = (j && j.error) || 'Couldn’t send. Try again.'; return; }
+  hide('problembox');
+  flash(problemKind === 'Wrong programme shown' ? 'Sent. Carry on with your show as normal; the station will fix the schedule.' : 'Sent. The station has been told.');
+}
 function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(doPreview, 80); }
 async function doPreview() {
   if (!S || !S.onAir || S.playing) return;

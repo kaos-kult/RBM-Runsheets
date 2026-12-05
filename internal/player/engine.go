@@ -695,6 +695,51 @@ func (e *Engine) Problem(kind, note string) {
 	e.problem = e.cfg.Now()
 }
 
+// WrongProgramme logs a presenter's report that the screen shows the wrong
+// programme (or none) for their show; the server alerts you and lists it on
+// the dashboard. regular says whether it's their usual weekly slot.
+func (e *Engine) WrongProgramme(show string, regular bool, note string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	shown, progID := "Off air, no programme", ""
+	if v, err := e.view(); err == nil && v.onAir {
+		p := v.occ.Programme
+		shown, progID = fmt.Sprintf("%s (%s %s–%s)", p.Name, p.Weekday, p.Start, p.End), p.ID
+	}
+	slot := "just this once"
+	if regular {
+		slot = "their regular weekly slot"
+	}
+	text := fmt.Sprintf("Screen showed: %s. Presenter's show: %s, %s.", shown, show, slot)
+	if note != "" {
+		text += " " + note
+	}
+	e.append(model.LogRecord{Type: "event", Event: &model.Event{Kind: "wrong_programme", Programme: progID, Value: show, Note: text}})
+	e.problem = e.cfg.Now()
+}
+
+// ProgrammeNames lists the current programmes' names, for the presenter to
+// pick their show when reporting the wrong programme.
+func (e *Engine) ProgrammeNames() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.bundle == nil {
+		return []string{}
+	}
+	day := clock.BroadcastDay(e.now())
+	seen := map[string]bool{}
+	out := []string{}
+	for _, p := range e.bundle.Station.Programmes {
+		if (!p.ActiveTo.IsZero() && p.ActiveTo.Before(day)) || seen[p.Name] {
+			continue
+		}
+		seen[p.Name] = true
+		out = append(out, p.Name)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // ---------------------------------------------------------------- status
 
 // AudioOutput describes the output for the server's status check. On
