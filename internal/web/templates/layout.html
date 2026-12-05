@@ -8,6 +8,7 @@
 <nav>
 {{range $p := navItems}}<a href="{{index $p 1}}" class="{{if eq $.Nav (index $p 2)}}on{{end}}">{{index $p 0}}</a>{{end}}
 {{if eq .User.Role "admin"}}<a href="/players" class="{{if eq .Nav "players"}}on{{end}}">Players</a><a href="/users" class="{{if eq .Nav "users"}}on{{end}}">Users</a>{{end}}
+<a href="/help" class="{{if eq .Nav "help"}}on{{end}}">Help</a>
 </nav>
 <form method="post" action="/logout"><span class="muted small">{{.User.Name}}</span> <button class="small">Sign out</button></form>
 </header>{{end}}

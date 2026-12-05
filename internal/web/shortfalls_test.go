@@ -44,3 +44,18 @@ func TestStationFullIsOneNoteNotPerDealAdvice(t *testing.T) {
 		}
 	}
 }
+
+// Editing a recording keeps its group even if it isn't one of the usual ones.
+func TestRecordingGroupsIncludeEveryGroupInUse(t *testing.T) {
+	st := &model.Station{
+		Deals:      []*model.Deal{{ID: "C01", Sponsor: "Katoomba Kites", Status: "active"}},
+		Recordings: []*model.Recording{{ID: "R1", Group: "PANTRY2"}, {ID: "R2", Group: "C01"}},
+	}
+	if err := st.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(recordingGroups(st), ",")
+	if !strings.Contains(got, "PANTRY2") || !strings.Contains(got, "ANGLICARE") || strings.Contains(got, "C01") {
+		t.Fatalf("groups: %s", got)
+	}
+}

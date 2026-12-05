@@ -472,7 +472,7 @@ func (a *App) recordingForm(w http.ResponseWriter, r *http.Request, u User) {
 		return
 	}
 	a.renderTitled(w, "recording", "Recording", map[string]any{"R": rec, "Kinds": kinds, "Deals": st.Deals,
-		"Programmes": st.Programmes, "Msg": r.URL.Query().Get("msg")}, &u)
+		"Groups": recordingGroups(st), "Programmes": st.Programmes, "Msg": r.URL.Query().Get("msg")}, &u)
 }
 
 func (a *App) recordingSave(w http.ResponseWriter, r *http.Request, u User) {
@@ -838,4 +838,23 @@ func (a *App) changeDelete(w http.ResponseWriter, r *http.Request, u User) {
 	}
 	a.S.Replan()
 	back(w, r, "/programmes", "Change removed.")
+}
+
+// recordingGroups lists the groups that aren't deals: the known ones and any
+// other a recording already uses, so editing a recording never drops its group.
+func recordingGroups(st *model.Station) []string {
+	seen := map[string]bool{}
+	var out []string
+	for code := range groupNames {
+		seen[code] = true
+		out = append(out, code)
+	}
+	for _, rec := range st.Recordings {
+		if rec.Group != "" && !seen[rec.Group] && st.Deal(rec.Group) == nil {
+			seen[rec.Group] = true
+			out = append(out, rec.Group)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return groupName(out[i]) < groupName(out[j]) })
+	return out
 }

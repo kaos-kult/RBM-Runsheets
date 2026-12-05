@@ -1,0 +1,95 @@
+{{define "help"}}{{template "head" .}}
+<div class="guide">
+<h1>Managing sponsorship</h1>
+<p class="lead">This system plans sponsorship across the week, the studio PCs play it in presenters' breaks, and every play is logged. Your job is to keep deals and recordings up to date and to check <a href="/">This week</a> regularly. Everything else happens on its own.</p>
+<p class="noprint"><button onclick="window.print()">Print this guide</button></p>
+
+<nav class="toc noprint"><b>On this page</b>
+<a href="#how">How it decides what plays</a> · <a href="#weekly">Your weekly check</a> · <a href="#tasks">Common tasks</a> · <a href="#words">What the words mean</a> · <a href="#alerts">Alerts</a> · <a href="#roles">Who can do what</a></nav>
+
+<h2 id="how">How it decides what plays</h2>
+<ul>
+<li><b>Each deal says how many plays it gets</b>, per week or in total between two dates. The planner spreads them across the sponsored hours in the days ahead.</li>
+<li><b>No hour gets too much.</b> It plans at most the <i>working target</i> of counted sponsorship per clock hour (4½ minutes unless changed in Settings). The legal limit of 5 minutes can never be passed, whatever anyone does.</li>
+<li><b>When there isn't room for everyone</b>, Contracted deals are planned first, then Target, then Filler. Among deals of the same type, a higher Priority goes first.</li>
+<li><b>Presenters choose when to take a break and how long.</b> The studio screen then picks what fits: sponsors due, then notices, then promos for other shows. Presenters can't change what counts or skip the legal limit.</li>
+<li><b>Missed spots are made up</b> within 48 hours (the Recovery period) where there's room. A spot that can't be made up in time is <i>lost</i>, and shows on This week and in the weekly report.</li>
+<li><b>Nothing new plays until it's confirmed.</b> A recording you upload stays a draft until you've listened and confirmed it.</li>
+<li><b>The plan updates itself</b> whenever you save something, and every hour. You never need to "run" it.</li>
+</ul>
+
+<h2 id="weekly">Your weekly check (about 5 minutes)</h2>
+<ol>
+<li>Open <a href="/">This week</a>. <b>Yellow boxes at the top</b> are things to do: drafts to confirm, or next week's Community Noticeboard or BMCC notices not uploaded yet.</li>
+<li><b>Studio players</b>: each should say <i>on air</i> and have been seen in the last few minutes. <i>Test mode</i> means nothing it plays counts.</li>
+<li><b>Deals this week</b>: the bars show progress. A bold number under <i>Lost</i> means a sponsor got fewer plays than agreed.</li>
+<li><b>Couldn't be planned</b> (only shown when something didn't fit): each line says why and what to do, with a link to the deal. Late in the week a "station is full" note is normal.</li>
+<li>Upload next week's <b>Community Noticeboard</b> and <b>BMCC notices</b> on <a href="/recordings#weekly">Recordings</a> (the first box). Each replaces last week's on its first day.</li>
+<li>On Mondays, look over <a href="/reports">Reports → Weekly report</a> for last week.</li>
+</ol>
+
+<h2 id="tasks">Common tasks</h2>
+<h3>A new sponsor</h3>
+<ol>
+<li><a href="/deals">Deals</a> → <b>Add a deal</b>. Fill in the sponsor, the type (see <a href="#words">below</a>), the plays per week and the start and end dates. Save.</li>
+<li><a href="/recordings">Recordings</a> → <b>Upload a recording</b>. Choose the file, set <i>What it is</i> to <b>Sponsorship</b> and <i>For which deal</i> to the sponsor. Tick <b>Approve now</b> if you've listened to it. Upload.</li>
+</ol>
+<p>A deal with no confirmed recording can't play, and This week will say so.</p>
+<p><b>Only on certain shows?</b> On the deal, use <i>Only on these programmes</i>: choose a show from the list to add it, or click × to remove it. <i>Never on these programmes</i> works the same way. <i>Always on these programmes</i> puts a play in every airing of those shows first, for example the show the sponsor backs.</p>
+
+<h3>A new version of an ad</h3>
+<p>Upload it for the same deal. Versions share the deal's plays between them. To stop an old version, open it on Recordings and click <b>Retire</b>. Retiring keeps its history; nothing is deleted.</p>
+
+<h3>A sponsor pauses or finishes early</h3>
+<p>Open the deal, set <i>Status</i> to <b>paused</b> or <b>ended</b>, and save. Its remaining spots go to other sponsors straight away.</p>
+
+<h3>An event promotion (markets, a festival)</h3>
+<p>On the deal, put the event dates in <i>Only in the week before these dates</i> and set <i>Days before each event</i>. If the sponsor gives you versions that say "this week", "tomorrow" and "today", upload each with the matching <i>Says the event is…</i> setting, and the right one plays on the right day.</p>
+
+<h3>Programme changes</h3>
+<p>Programme <b>names, days and times come from the program guide on the station's website</b>. Change them there and they update here within the hour. Big changes wait for you on <a href="/programmes">Programmes</a>: check them and click <b>Apply</b>, or <b>Not now</b> if the website looks wrong.</p>
+<p>Set here: the studio, whether a show carries sponsorship, and its promo mode.</p>
+<ul>
+<li><b>Off for one day:</b> Programmes → <i>One-off changes</i> → choose the date and show → <b>Cancelled</b>. Its spots are made up in other shows.</li>
+<li><b>Finished for good:</b> open the show → <b>End this programme</b>. Nothing is deleted, its promos stop, and you can bring it back. Take it off the website's guide too.</li>
+<li><b>Missing from the website</b> for a week: it's treated as off that day. After 14 days missing it is ended automatically.</li>
+</ul>
+
+<h3>Promos for shows</h3>
+<p>Upload with <i>What it is</i> = <b>Promo for a show</b> and choose the show. Promos play in other programmes in the days before the show airs, and at least one promo plays every hour. For a monthly show, set <i>Featured</i> above 0 on the recording so it's promoted between airings too.</p>
+
+<h3>A sponsor asks for proof</h3>
+<p><a href="/reports">Reports</a> → <b>Sponsor report</b>: choose the sponsor and dates → <b>Show report</b>, then <b>Print or save as PDF</b> to email it. <b>Download CSV</b> gives a spreadsheet.</p>
+
+<h3>Something went wrong on air</h3>
+<p>Find the play on the <a href="/log">Log</a> and <b>add a note</b>. The log itself can't be edited, by design: notes are how corrections are recorded.</p>
+
+<h2 id="words">What the words mean</h2>
+<table class="defs">
+<tr><th>Contracted</th><td>Plays promised to the sponsor. Planned first; any shortfall is always reported.</td></tr>
+<tr><th>Target</th><td>The number of plays we aim for. Most deals.</td></tr>
+<tr><th>Filler</th><td>Plays only when there's spare room. A shortfall needs no action.</td></tr>
+<tr><th>Counts</th><td>Counts toward the 5-minute limit. Sponsorship counts; station IDs, promos and notices don't.</td></tr>
+<tr><th>Working target</th><td>The most counted sponsorship planned in one clock hour (4½ minutes), leaving a margin under the legal 5.</td></tr>
+<tr><th>Need / Played / Left</th><td>Plays due this week, played so far, and still planned.</td></tr>
+<tr><th>Made up / Lost</th><td>Missed spots played later; missed spots that couldn't be made up within 48 hours.</td></tr>
+<tr><th>Draft / approved / retired</th><td>Not checked yet (never plays) / in use / no longer used (history kept).</td></tr>
+<tr><th>Automatic / Manual</th><td>A show's promo mode. Automatic: breaks also include station and show IDs and fill with promos. Manual: breaks are sponsors, notices and the hour's promo; the presenter plays IDs themselves.</td></tr>
+<tr><th>Test mode</th><td>A studio player that plays but whose plays don't count. Used while setting up.</td></tr>
+<tr><th>Broadcast day</th><td>5 am to 5 am, so an after-midnight show belongs to the day before.</td></tr>
+</table>
+
+<h2 id="alerts">Alerts</h2>
+<p>Alerts go to the station's phone notifications. Most mean a studio PC needs attention:</p>
+<ul>
+<li><b>Studio player unreachable</b>: the studio PC is off, asleep or signed out. Make sure it's on and signed in; the player starts by itself. <b>Back</b> follows when it's fine again.</li>
+<li><b>Sound output changed</b> or <b>Windows volume changed</b>: someone changed the PC's sound. Set it back to the desk channel at full volume.</li>
+<li><b>Keeps restarting</b>, <b>fault reported</b>, <b>log doesn't match</b> or <b>nightly backup failed</b>: tell the station engineer.</li>
+<li><b>Programme grid updated from the website</b>: for information; see <a href="/programmes">Programmes</a>.</li>
+</ul>
+
+<h2 id="roles">Who can do what</h2>
+<p><b>Managers</b> can do everything on these pages except studio players and users. <b>Admins</b> can also put a studio on air or in test mode, and add users or reset passwords.</p>
+<p><b>Can't be changed by anyone here:</b> the 5-minute legal limit, that every play is logged, that presenters can't change what counts, and that the safety buttons are always on the studio screen. You can't break the station from these pages: the worst a wrong setting does is move spots around, and the plan fixes itself when you change it back.</p>
+</div>
+{{template "foot" .}}{{end}}

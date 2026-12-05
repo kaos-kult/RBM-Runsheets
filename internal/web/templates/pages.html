@@ -1,10 +1,10 @@
 {{define "dashboard"}}{{template "head" .}}{{$d := .Data}}
-<h1>Week of {{dateIn $d.Week}}</h1>
+<h1>Week of {{niceDate $d.Week}}</h1>
 {{template "msg" $d.Msg}}
 {{if or $d.DraftDeals $d.DraftRecs}}<div class="warnbox"><b>To confirm:</b>
 {{if $d.DraftDeals}}<a href="/deals">{{$d.DraftDeals}} deals</a>{{end}}{{if and $d.DraftDeals $d.DraftRecs}} and {{end}}{{if $d.DraftRecs}}<a href="/recordings?status=draft">{{$d.DraftRecs}} recordings</a>{{end}}
 are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div>{{end}}
-{{range $g, $t := $d.Weekly}}{{if not $t}}<div class="warnbox">No {{$g}} recording for the week of {{dateIn $d.NextWeek}} yet. <a href="/recordings#weekly">Upload it</a>.</div>{{end}}{{end}}
+{{range $g, $t := $d.Weekly}}{{if not $t}}<div class="warnbox">No {{groupName $g}} recording for the week of {{niceDate $d.NextWeek}} yet. <a href="/recordings#weekly">Upload it</a>.</div>{{end}}{{end}}
 <div class="tiles">
 <div class="tile">Sponsorship played this week<b>{{$d.Played}} of {{$d.Need}}</b><span class="muted small">{{pct $d.Played $d.Need}} of the week's need so far</span></div>
 <div class="tile">Next 7 days committed<b>{{pct $d.Committed $d.Capacity}}</b><span class="muted small">of capacity at the working target</span></div>
@@ -17,6 +17,7 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 <td>{{local .LastSeen}}</td><td>{{if .ClockOffsetMS}}{{.ClockOffsetMS}} ms{{else}}ok{{end}}</td><td>{{.AudioOutput}}</td><td class="small">{{.LastError}}</td></tr>
 {{else}}<tr><td colspan="6" class="muted">No studio players paired yet. Run <code>rbm pair</code> on the NUC.</td></tr>{{end}}</table>
 <h2>Deals this week</h2>
+<p class="help">Need: plays due this week. Made up: missed spots played later. Left: still planned. Lost: missed and couldn't be made up in time.</p>
 <table><tr><th>Sponsor</th><th class="r">Need</th><th class="r">Played</th><th class="r">Made up</th><th class="r">Left</th><th class="r">Lost</th><th>Progress</th></tr>
 {{range $d.Rows}}<tr><td><a href="/deals/{{.Deal.ID}}">{{.Deal.Sponsor}}</a></td><td class="r">{{.Need}}</td><td class="r">{{.Played}}</td>
 <td class="r">{{.MadeUp}}</td><td class="r">{{.Open}}</td><td class="r">{{if .Lost}}<b>{{.Lost}}</b>{{else}}0{{end}}</td>
@@ -36,10 +37,10 @@ If this list is long early in a week too, the station has sold more plays than i
 {{define "deals"}}{{template "head" .}}{{$d := .Data}}
 <h1>Deals</h1>{{template "msg" $d.Msg}}
 <p><a class="btn primary" href="/deals/new">Add a deal</a></p>
-<table><tr><th>Sponsor</th><th>Status</th><th>Type</th><th class="r">Per week</th><th>Counts</th><th>Dates</th><th>Restrictions</th><th class="r">Versions</th><th class="r">This week</th><th></th></tr>
+<table><tr><th>Sponsor</th><th>Status</th><th>Type</th><th class="r">Per week</th><th>Counts</th><th>Dates</th><th>Restrictions</th><th class="r">Recordings</th><th class="r">This week</th><th></th></tr>
 {{range $d.Deals}}{{$w := index $d.Week .ID}}<tr><td><a href="/deals/{{.ID}}">{{.Sponsor}}</a></td><td><span class="pill {{.Status}}">{{.Status}}</span></td>
 <td>{{.Obligation}}</td><td class="r">{{.Quota}}{{if eq .QuotaKind "total"}} total{{end}}</td><td>{{if .Counts}}yes{{else}}no{{end}}</td>
-<td class="small">{{dateIn .Start}}{{if or .Start.Y .End.Y}}–{{end}}{{dateIn .End}}</td>
+<td class="small">{{niceDate .Start}}{{if or .Start.Y .End.Y}} – {{end}}{{niceDate .End}}</td>
 <td class="small">{{if .AllowedProgrammes}}only {{join .AllowedProgrammes "; "}} {{end}}{{if .AllowedHours}}hours {{.AllowedHours}} {{end}}{{if .RequiredProgrammes}}always on {{join .RequiredProgrammes "; "}} {{end}}{{if .EventDates}}event weeks {{end}}{{if gt .MaxPerHour 1}}up to {{.MaxPerHour}}/hour{{end}}</td>
 <td class="r">{{index $d.Versions .ID}}</td><td class="r">{{if $w.Need}}{{$w.Played}} / {{$w.Need}}{{end}}</td>
 <td>{{if eq .Status "draft"}}<form class="inline" method="post" action="/deals/{{.ID}}/confirm"><button class="small">Confirm</button></form>{{end}}</td></tr>{{end}}
@@ -55,7 +56,7 @@ If this list is long early in a week too, the station has sold more plays than i
 <label for="status">Status</label><select id="status" name="status">{{range $s := list "draft" "active" "paused" "ended"}}<option {{if eq $s $x.Status}}selected{{end}}>{{$s}}</option>{{end}}</select>
 <p class="help">Only active deals are scheduled.</p>
 <label for="obligation">Type</label><select id="obligation" name="obligation">{{range $s := list "contracted" "target" "filler"}}<option {{if eq $s (printf "%s" $x.Obligation)}}selected{{end}}>{{$s}}</option>{{end}}</select>
-<p class="help">Contracted spots go first when hours are full; a Contracted shortfall is always reported.</p>
+<p class="help"><b>Contracted</b>: promised to the sponsor; planned first and always reported if short. <b>Target</b>: the number we aim for. <b>Filler</b>: only when there's spare room.</p>
 <label for="quota">Plays</label><input type="number" id="quota" name="quota" min="0" value="{{$x.Quota}}">
 <select name="quotaKind" aria-label="per"><option value="week" {{if eq $x.QuotaKind "week"}}selected{{end}}>per week</option><option value="total" {{if eq $x.QuotaKind "total"}}selected{{end}}>in total over the dates</option></select>
 <label for="start">Start date</label><input type="date" id="start" name="start" value="{{dateIn $x.Start}}">
@@ -73,7 +74,7 @@ If this list is long early in a week too, the station has sold more plays than i
 <label for="maxPerProgramme">Most plays in one programme (0 = no limit)</label><input type="number" id="maxPerProgramme" name="maxPerProgramme" min="0" value="{{$x.MaxPerProgramme}}">
 <label for="competitor">Competitor group</label><input type="text" id="competitor" name="competitor" value="{{$x.CompetitorGroup}}">
 <p class="help">Sponsors in the same group are never played back to back.</p>
-<label for="priority">Priority (higher goes first among equals)</label><input type="number" id="priority" name="priority" value="{{$x.Priority}}">
+<label for="priority">Priority (higher goes first among deals of the same type; usually 0)</label><input type="number" id="priority" name="priority" value="{{$x.Priority}}">
 </div></div>
 <p><button class="primary">Save</button></p></form>
 <script src="/static/picker.js"></script>
@@ -87,17 +88,17 @@ If this list is long early in a week too, the station has sold more plays than i
 {{define "recordings"}}{{template "head" .}}{{$d := .Data}}
 <h1>Recordings</h1>{{template "msg" $d.Msg}}
 <form method="get" action="/recordings" class="noprint">
-<select name="kind" aria-label="kind"><option value="">All kinds</option>{{range $d.Kinds}}<option {{if eq (printf "%s" .) $d.Kind}}selected{{end}}>{{.}}</option>{{end}}</select>
+<select name="kind" aria-label="kind"><option value="">All kinds</option>{{range $d.Kinds}}<option value="{{.}}" {{if eq (printf "%s" .) $d.Kind}}selected{{end}}>{{kindName .}}</option>{{end}}</select>
 <select name="status" aria-label="status"><option value="">Any status</option>{{range $s := list "draft" "approved" "retired"}}<option {{if eq $s $d.Status}}selected{{end}}>{{$s}}</option>{{end}}</select>
 <input type="text" name="q" value="{{$d.Q}}" placeholder="Search" style="max-width:220px"> <button>Show</button></form>
 <form method="post" action="/recordings-confirm">
 {{if $d.Drafts}}<p class="warnbox noprint">{{$d.Drafts}} draft recording(s) listed below, ticked. Listen first, untick any that shouldn't go to air, then <button class="primary">Confirm the ticked recordings</button></p>{{end}}
 <table><tr><th>{{if $d.Drafts}}Confirm{{end}}</th><th>Title</th><th>Kind</th><th>For</th><th class="r">Length</th><th class="r">Loudness</th><th>Valid</th><th>Status</th><th>Listen</th></tr>
 {{range $d.List}}<tr><td>{{if and (eq .Status "draft") .SHA256}}<input type="checkbox" name="id" value="{{.ID}}" checked aria-label="confirm {{.Title}}">{{end}}</td>
-<td><a href="/recordings/{{.ID}}">{{.Title}}</a>{{if .Counts}} <span class="pill">counts</span>{{end}}{{if .BreakID}} <span class="pill">in breaks</span>{{end}}</td><td class="small">{{.Kind}}</td>
-<td class="small">{{with index $d.Names .Group}}{{.}}{{else}}{{.Group}}{{end}}{{with index $d.Names .Programme}}{{.}}{{end}}</td>
+<td><a href="/recordings/{{.ID}}">{{.Title}}</a>{{if .Counts}} <span class="pill">counts</span>{{end}}{{if .BreakID}} <span class="pill">in breaks</span>{{end}}</td><td class="small">{{kindName .Kind}}</td>
+<td class="small">{{with index $d.Names .Group}}{{.}}{{else}}{{groupName .Group}}{{end}}{{with index $d.Names .Programme}}{{.}}{{end}}</td>
 <td class="r">{{mmss .DurationMS}}</td><td class="r small">{{oneDP .LUFS}} ({{gain .GainDB}})</td>
-<td class="small">{{dateIn .ValidFrom}}{{if or .ValidFrom.Y .ValidTo.Y}}–{{end}}{{dateIn .ValidTo}}</td>
+<td class="small">{{niceDate .ValidFrom}}{{if or .ValidFrom.Y .ValidTo.Y}} – {{end}}{{niceDate .ValidTo}}</td>
 <td><span class="pill {{.Status}}">{{.Status}}</span></td>
 <td>{{if .SHA256}}<audio controls preload="none" src="/audio/{{.SHA256}}"></audio>{{else}}<span class="muted small">no audio</span>{{end}}</td></tr>
 {{else}}<tr><td colspan="9" class="muted">Nothing matches.</td></tr>{{end}}</table>
@@ -118,11 +119,12 @@ If this list is long early in a week too, the station has sold more plays than i
 <form method="post" action="/recordings/upload" enctype="multipart/form-data" class="grid2">
 <div><label for="f">File (MP3 or WAV)</label><input type="file" id="f" name="file" accept=".mp3,.wav" required>
 <label for="t">Title</label><input type="text" id="t" name="title" placeholder="As presenters should see it">
-<label for="k">What it is</label><select id="k" name="kind">{{range $d.Kinds}}<option>{{.}}</option>{{end}}</select>
+<label for="k">What it is</label><select id="k" name="kind">{{range $d.Kinds}}<option value="{{.}}">{{kindName .}}</option>{{end}}</select>
 <label for="g">For which deal (sponsorship)</label><select id="g" name="group"><option value="">—</option>{{range $d.Deals}}<option value="{{.ID}}">{{.Sponsor}}</option>{{end}}</select>
 <label for="p">For which programme (IDs and promos)</label><select id="p" name="programme"><option value="">—</option>{{range $d.Programmes}}<option value="{{.ID}}">{{.Name}} ({{.Weekday}})</option>{{end}}</select></div>
 <div><label for="v">Voice</label><select id="v" name="voice"><option value="">—</option><option>F</option><option>M</option></select>
-<label for="var">Date variant</label><select id="var" name="variant"><option value="">none</option><option value="event_week">this week</option><option value="day_before">tomorrow</option><option value="event_day">today</option></select>
+<label for="var">Says the event is…</label><select id="var" name="variant">{{range $v := list "" "event_week" "day_before" "event_day"}}<option value="{{$v}}">{{variantName $v}}</option>{{end}}</select>
+<p class="help">For versions of a notice that say “this week”, “tomorrow” or “today”: the right one plays on the right day.</p>
 <label for="from">Valid from</label><input type="date" id="from" name="from"><label for="to">Valid to</label><input type="date" id="to" name="to">
 <label class="check"><input type="checkbox" name="approve"> Approve now (I've listened to it)</label>
 <p class="help">Length and loudness are measured on upload; it's played at {{oneDP $d.Target}} LUFS. The file itself is never changed.</p>
@@ -137,19 +139,21 @@ If this list is long early in a week too, the station has sold more plays than i
 <p>{{range $s := list "approved" "retired" "draft"}}{{if ne $s $x.Status}}<form class="inline" method="post" action="/recordings/{{$x.ID}}/status"><input type="hidden" name="status" value="{{$s}}"><input type="hidden" name="back" value="/recordings/{{$x.ID}}"><button>{{if eq $s "approved"}}Approve{{else if eq $s "retired"}}Retire{{else}}Back to draft{{end}}</button></form> {{end}}{{end}}</p>
 <form method="post" action="/recordings/{{$x.ID}}" class="grid2"><div>
 <label for="t">Title</label><input type="text" id="t" name="title" value="{{$x.Title}}">
-<label for="k">What it is</label><select id="k" name="kind">{{range $d.Kinds}}<option {{if eq . $x.Kind}}selected{{end}}>{{.}}</option>{{end}}</select>
+<label for="k">What it is</label><select id="k" name="kind">{{range $d.Kinds}}<option value="{{.}}" {{if eq . $x.Kind}}selected{{end}}>{{kindName .}}</option>{{end}}</select>
 <label for="g">Deal or group</label><select id="g" name="group"><option value="">—</option>{{range $d.Deals}}<option value="{{.ID}}" {{if eq .ID $x.Group}}selected{{end}}>{{.Sponsor}}</option>{{end}}
-{{range $g := list "CNB" "BMCC" "ACK" "WELCOME"}}<option {{if eq $g $x.Group}}selected{{end}}>{{$g}}</option>{{end}}</select>
+{{range $g := $d.Groups}}<option value="{{$g}}" {{if eq $g $x.Group}}selected{{end}}>{{groupName $g}}</option>{{end}}</select>
 <label for="p">Programme</label><select id="p" name="programme"><option value="">—</option>{{range $d.Programmes}}<option value="{{.ID}}" {{if eq .ID $x.Programme}}selected{{end}}>{{.Name}} ({{.Weekday}})</option>{{end}}</select>
 <label class="check"><input type="checkbox" name="counts" {{if $x.Counts}}checked{{end}}> Counts toward the 5-minute limit (sponsorship follows its deal)</label>
 <label class="check"><input type="checkbox" name="breakId" {{if $x.BreakID}}checked{{end}}> Use in breaks as a station ID (Automatic mode; all-year station IDs of 20 s or less, not seasonal or one show's)</label>
 </div><div>
 <label for="v">Voice</label><input type="text" id="v" name="voice" value="{{$x.Voice}}">
-<label for="var">Date variant</label><select id="var" name="variant">{{range $v := list "" "event_week" "day_before" "event_day"}}<option value="{{$v}}" {{if eq $v $x.Variant}}selected{{end}}>{{if $v}}{{$v}}{{else}}none{{end}}</option>{{end}}</select>
+<label for="var">Says the event is…</label><select id="var" name="variant">{{range $v := list "" "event_week" "day_before" "event_day"}}<option value="{{$v}}" {{if eq $v $x.Variant}}selected{{end}}>{{variantName $v}}</option>{{end}}</select>
 <label for="from">Valid from</label><input type="date" id="from" name="from" value="{{dateIn $x.ValidFrom}}">
 <label for="to">Valid to</label><input type="date" id="to" name="to" value="{{dateIn $x.ValidTo}}">
-<label for="w">Rotation weight</label><input type="number" step="0.1" id="w" name="weight" value="{{$x.Weight}}">
-<label for="fe">Featured (promos: plays more often)</label><input type="number" step="0.1" id="fe" name="featured" value="{{$x.Featured}}">
+<label for="w">Share among the sponsor's versions</label><input type="number" step="0.1" id="w" name="weight" value="{{$x.Weight}}">
+<p class="help">1 = plays as often as the sponsor's other versions; 2 = twice as often.</p>
+<label for="fe">Featured (promos only)</label><input type="number" step="0.1" id="fe" name="featured" value="{{$x.Featured}}">
+<p class="help">0 = promoted only in the days before the show airs. Above 0 = promoted any time, more often the higher it is (e.g. for a monthly show). Never once the show has ended.</p>
 <p><button class="primary">Save</button></p></div></form>
 <p class="muted small">File {{$x.SourceFile}} · SHA-256 {{$x.SHA256}}</p>
 {{template "foot" .}}{{end}}
@@ -170,15 +174,15 @@ If this list is long early in a week too, the station has sold more plays than i
 <p class="help">If something here is wrong, fix the website's program guide instead, then check again.</p>{{end}}
 {{if .LastSummary}}<details><summary class="small">Last changes from the website</summary><pre class="small">{{.LastSummary}}</pre></details>{{end}}
 {{else}}<p><a class="btn primary" href="/programmes/new">Add a programme</a></p>{{end}}{{end}}
-<table><tr><th>Day</th><th>Time</th><th>Programme</th><th>Studio</th><th>Sponsorship</th><th>Promo mode</th><th class="r">Due rules</th></tr>
+<table><tr><th>Day</th><th>Time</th><th>Programme</th><th>Studio</th><th>Sponsorship</th><th>Promo mode</th><th class="r">Every-episode items</th></tr>
 {{range $d.Programmes}}<tr><td>{{.Weekday}}</td><td>{{.Start}}–{{.End}}</td><td><a href="/programmes/{{.ID}}">{{.Name}}</a>{{if .GuideID}} <span class="pill">website</span>{{end}}{{if and (not .ActiveTo.IsZero) (.ActiveTo.Before $d.Today)}} <span class="pill ended">ended</span>{{end}}{{if not .GuideMissing.IsZero}} <span class="pill draft">not on website</span> <form class="inline noprint" method="post" action="/programmes/{{.ID}}/end"><input type="hidden" name="to" value="/programmes"><button class="small" title="Stop it airing from today. Nothing is deleted.">End it</button></form>{{end}}</td><td>{{.Studio}}</td>
 <td>{{if .Sponsorship}}yes{{else}}no{{end}}</td>
-<td>{{.PromoMode}}{{if .PromoSetBy}} <span class="muted small">by {{.PromoSetBy}}</span>{{end}}
+<td>{{modeName .PromoMode}}{{if .PromoSetBy}} <span class="muted small">by {{.PromoSetBy}}</span>{{end}}
 <form class="inline" method="post" action="/programmes/{{.ID}}/reset-mode"><input type="hidden" name="mode" value="{{if eq (printf "%s" .PromoMode) "auto"}}manual{{else}}auto{{end}}"><button class="small">Set {{if eq (printf "%s" .PromoMode) "auto"}}manual{{else}}automatic{{end}}</button></form></td>
 <td class="r">{{index $d.Rules .ID}}</td></tr>{{end}}</table>
 {{with $d.Ended}}<details class="noprint"><summary><b>Ended programmes ({{len .}})</b> <span class="muted small">no longer in the grid; their history is kept</span></summary>
 <table><tr><th>Day</th><th>Time</th><th>Programme</th><th>Ended</th><th></th></tr>
-{{range .}}<tr><td>{{.Weekday}}</td><td>{{.Start}}–{{.End}}</td><td><a href="/programmes/{{.ID}}">{{.Name}}</a></td><td>{{dateIn .ActiveTo}}</td>
+{{range .}}<tr><td>{{.Weekday}}</td><td>{{.Start}}–{{.End}}</td><td><a href="/programmes/{{.ID}}">{{.Name}}</a></td><td>{{niceDate .ActiveTo}}</td>
 <td><form class="inline" method="post" action="/programmes/{{.ID}}/end"><input type="hidden" name="back" value="1"><input type="hidden" name="to" value="/programmes"><button class="small">Bring back</button></form></td></tr>{{end}}</table></details>{{end}}
 <h2>One-off changes</h2>
 <form method="post" action="/changes" class="noprint"><div class="grid2"><div>
@@ -187,7 +191,7 @@ If this list is long early in a week too, the station has sold more plays than i
 <label for="ck">Change</label><select id="ck" name="kind"><option value="cancelled">Cancelled (doesn't air)</option><option value="special">Special broadcast (no sponsorship)</option></select>
 <p><button class="primary">Record change</button></p></div></div></form>
 <table><tr><th>Date</th><th>Programme</th><th>Change</th><th></th></tr>
-{{range $d.Changes}}<tr><td>{{dateIn .Date}}</td><td>{{index $d.Names .Programme}}</td><td>{{.Kind}}</td>
+{{range $d.Changes}}<tr><td>{{niceDate .Date}}</td><td>{{index $d.Names .Programme}}</td><td>{{if eq .Kind "cancelled"}}cancelled{{else if eq .Kind "special"}}special broadcast{{else}}{{.Kind}}{{end}}{{if eq .Source "website"}} <span class="muted small">(not on the website that day)</span>{{end}}</td>
 <td><form class="inline" method="post" action="/changes/delete"><input type="hidden" name="key" value="{{dateIn .Date}}|{{.Programme}}"><button class="small">Remove</button></form></td></tr>
 {{else}}<tr><td colspan="4" class="muted">None.</td></tr>{{end}}</table>
 {{template "foot" .}}{{end}}
@@ -212,14 +216,14 @@ If this list is long early in a week too, the station has sold more plays than i
 <form method="post" action="/programmes/{{$x.ID}}/end" class="noprint"><input type="hidden" name="back" value="1"><input type="hidden" name="to" value="/programmes/{{$x.ID}}"><button>Bring it back</button></form>
 {{else}}<p class="help">For a show that has finished for good. It stops airing from today and its spots move to other programmes. Nothing is deleted: its plays, reports and due rules are kept, and you can bring it back.{{if $x.GuideID}} It stays ended even while the website still lists it, so take it off the website's guide too.{{end}}</p>
 <form method="post" action="/programmes/{{$x.ID}}/end" class="noprint"><input type="hidden" name="to" value="/programmes/{{$x.ID}}"><button>End this programme</button></form>{{end}}
-<h2>Due items</h2><table><tr><th>Item</th><th>When</th></tr>
-{{range $d.Rules}}<tr><td>{{with index $d.Titles .Item}}{{.}}{{else}}{{.Item}}{{end}}</td><td>{{.Strength}}{{if .CarryForward}}, carries forward{{end}}</td></tr>{{else}}<tr><td colspan="2" class="muted">None.</td></tr>{{end}}</table>
+<h2>Played in every episode</h2><p class="help">Notices and acknowledgements this programme must air each time.</p><table><tr><th>Item</th><th>When</th></tr>
+{{range $d.Rules}}<tr><td>{{with index $d.Titles .Item}}{{.}}{{else}}{{groupName .Item}}{{end}}</td><td>{{strengthName .Strength}}{{if .CarryForward}}; if the show doesn't air, the next show that day plays it{{end}}</td></tr>{{else}}<tr><td colspan="2" class="muted">None.</td></tr>{{end}}</table>
 <h2>Its own IDs and promos</h2><table><tr><th>Title</th><th>Kind</th><th>Listen</th></tr>
-{{range $d.Own}}<tr><td><a href="/recordings/{{.ID}}">{{.Title}}</a></td><td>{{.Kind}}</td><td>{{if .SHA256}}<audio controls preload="none" src="/audio/{{.SHA256}}"></audio>{{end}}</td></tr>{{else}}<tr><td colspan="3" class="muted">None.</td></tr>{{end}}</table>{{end}}
+{{range $d.Own}}<tr><td><a href="/recordings/{{.ID}}">{{.Title}}</a></td><td>{{kindName .Kind}}</td><td>{{if .SHA256}}<audio controls preload="none" src="/audio/{{.SHA256}}"></audio>{{end}}</td></tr>{{else}}<tr><td colspan="3" class="muted">None.</td></tr>{{end}}</table>{{end}}
 {{template "foot" .}}{{end}}
 
 {{define "plan"}}{{template "head" .}}{{$d := .Data}}
-<h1>Planned sponsorship, week of {{dateIn $d.Week}}</h1>
+<h1>Planned sponsorship, week of {{niceDate $d.Week}}</h1>
 <p class="noprint"><a href="/plan?week={{dateIn $d.Prev}}">← Previous week</a> · <a href="/plan?week={{dateIn $d.Next}}">Next week →</a> · <a href="/compliance?week={{dateIn $d.Week}}">What actually aired</a></p>
 <p class="muted">Counted seconds planned per clock hour. Orange is over the {{mmss $d.Target}} working target; red is over 5:00. Click an hour for details.</p>
 {{template "heatgrid" $d}}
@@ -232,19 +236,20 @@ If this list is long early in a week too, the station has sold more plays than i
 <p class="small"><a href="/plan?week={{dateIn $d.Week}}">← Plan</a></p>
 <h1>{{day $d.Hour}}, {{label $d.Hour}}</h1>
 <h2>Spots left</h2><table><tr><th>Sponsor</th><th>Programme</th><th>State</th><th>Waiting since</th><th>Why missed</th></tr>
-{{range $d.Rows}}<tr><td>{{.Sponsor}}</td><td>{{.Prog}}</td><td><span class="pill">{{.A.State}}</span>{{if eq .A.Origin "recovered"}} <span class="pill">make-up</span>{{end}}</td><td>{{local .A.WaitingSince}}</td><td class="small">{{.A.Reason}}</td></tr>
+{{range $d.Rows}}<tr><td>{{.Sponsor}}</td><td>{{.Prog}}</td><td><span class="pill">{{stateName .A.State}}</span>{{if eq .A.Origin "recovered"}} <span class="pill">make-up</span>{{end}}</td><td>{{local .A.WaitingSince}}</td><td class="small">{{.A.Reason}}</td></tr>
 {{else}}<tr><td colspan="5" class="muted">Nothing left in this hour.</td></tr>{{end}}</table>
 <h2>What played</h2><table><tr><th>Time</th><th>Studio</th><th>Item</th><th class="r">Seconds</th></tr>
-{{range $d.Records}}{{if .Play}}<tr><td>{{hm .Play.Started}}</td><td>{{.Play.Studio}}</td><td>{{with $d.St.Recording .Play.Recording}}{{.Title}}{{else}}{{.Play.Recording}}{{end}}{{if not .Play.OnAir}} <span class="pill test">test</span>{{end}}</td><td class="r">{{secs .Play.PlayedMS}}</td></tr>{{end}}{{end}}</table>
+{{range $d.Records}}{{if .Play}}<tr><td>{{hm .Play.Started}}</td><td>Studio {{.Play.Studio}}</td><td>{{with $d.St.Recording .Play.Recording}}{{.Title}}{{else}}{{.Play.Recording}}{{end}}{{if not .Play.OnAir}} <span class="pill test">test</span>{{end}}</td><td class="r">{{secs .Play.PlayedMS}}</td></tr>{{end}}{{end}}</table>
 {{template "foot" .}}{{end}}
 
 {{define "log"}}{{template "head" .}}{{$d := .Data}}
-<h1>Log, broadcast day {{dateIn $d.Day}}</h1>{{template "msg" $d.Msg}}
+<h1>Log for {{niceDate $d.Day}}</h1>
+<p class="help">A broadcast day runs from 5 am to 5 am, so after-midnight shows belong to the day before.</p>{{template "msg" $d.Msg}}
 <p class="noprint"><a href="/log?day={{dateIn $d.Prev}}">← Previous day</a> · <a href="/log?day={{dateIn $d.Next}}">Next day →</a></p>
 <form method="get" action="/log" class="noprint"><input type="hidden" name="day" value="{{dateIn $d.Day}}"><input type="text" name="q" value="{{$d.Q}}" placeholder="Search" style="max-width:260px"> <button>Search</button></form>
-<p class="small">{{range $p, $bad := $d.Chains}}Studio log {{$p}}: {{if $bad}}<b style="color:#b3261e">chain broken at record {{$bad}}</b>{{else}}chain intact{{end}}. {{end}}</p>
-<table><tr><th>Time</th><th>Studio</th><th>Programme</th><th>Item</th><th class="r">Seconds</th><th>Full</th><th>Counts</th><th>Notes</th></tr>
-{{range $d.Rows}}<tr><td>{{hm .R.At}}</td><td>{{.R.Player}}</td><td>{{.Prog}}</td>
+{{if $d.Chains}}<p class="small">Tamper check: {{range $p, $bad := $d.Chains}}{{studioName $p}} {{if $bad}}<b style="color:#b3261e">log has been altered or has a gap at record {{$bad}}: tell the station engineer</b>{{else}}complete and unaltered{{end}}. {{end}}</p>{{end}}
+<table><tr><th>Time</th><th>Studio</th><th>Programme</th><th>Item</th><th class="r">Seconds</th><th>Played in full</th><th>Counts</th><th>Notes</th></tr>
+{{range $d.Rows}}<tr><td>{{hm .R.At}}</td><td>{{studioName .R.Player}}</td><td>{{.Prog}}</td>
 <td>{{.Title}}{{if .R.Play}}{{if not .R.Play.OnAir}} <span class="pill test">test</span>{{end}}{{if eq .R.Play.Source "button"}} <span class="pill">button</span>{{end}}{{end}}</td>
 <td class="r">{{if .R.Play}}{{secs .R.Play.PlayedMS}}{{end}}</td><td>{{if .R.Play}}{{if .R.Play.Completed}}yes{{else}}<b>no</b>{{end}}{{end}}</td>
 <td>{{if .R.Play}}{{if .R.Play.Counted}}yes{{end}}{{end}}</td>
@@ -253,9 +258,9 @@ If this list is long early in a week too, the station has sold more plays than i
 {{template "foot" .}}{{end}}
 
 {{define "compliance"}}{{template "head" .}}{{$d := .Data}}
-<h1>Counted sponsorship aired, week of {{dateIn $d.Week}}</h1>
+<h1>Counted sponsorship aired, week of {{niceDate $d.Week}}</h1>
 <p class="noprint"><a href="/compliance?week={{dateIn $d.Prev}}">← Previous week</a> · <a href="/compliance?week={{dateIn $d.Next}}">Next week →</a></p>
-<p>From the play log, both studios, split between clock hours by actual air time (R53). Busiest hour {{mmss $d.Worst}};
+<p>From the play log, both studios, split between clock hours by the time each item actually aired. Busiest hour {{mmss $d.Worst}};
 {{$d.Over}} hour(s) over the {{mmss $d.Target}} working target. The legal limit is 5:00.</p>
 {{template "heatgrid" $d}}
 {{template "foot" .}}{{end}}
@@ -275,7 +280,7 @@ If this list is long early in a week too, the station has sold more plays than i
 
 {{define "sponsorreport"}}{{template "head" .}}{{$d := .Data}}
 <h1>Radio Blue Mountains 89.1 FM: sponsorship report</h1>
-<p><b>{{$d.D.Sponsor}}</b>, {{dateIn $d.From}} to {{dateIn $d.To}}. {{$d.Full}} announcements played in full{{if eq $d.D.QuotaKind "week"}} (agreement: {{$d.Quota}} per week){{end}}.</p>
+<p><b>{{$d.D.Sponsor}}</b>, {{niceDate $d.From}} to {{niceDate $d.To}}. {{$d.Full}} announcements played in full{{if eq $d.D.QuotaKind "week"}} (agreement: {{$d.Quota}} per week){{end}}.</p>
 <p class="noprint"><button onclick="window.print()">Print or save as PDF</button></p>
 <table><tr><th>Date</th><th>Time</th><th>Programme</th><th>Announcement</th><th class="r">Seconds</th><th>Played in full</th></tr>
 {{range $d.Rows}}<tr><td>{{day .When}}</td><td>{{hm .When}}</td><td>{{.Prog}}</td><td>{{.Title}}</td><td class="r">{{secs .PlayedMS}}</td><td>{{if .Full}}yes{{else}}no{{end}}</td></tr>
@@ -284,7 +289,7 @@ If this list is long early in a week too, the station has sold more plays than i
 {{template "foot" .}}{{end}}
 
 {{define "weekreport"}}{{template "head" .}}{{$d := .Data}}
-<h1>Weekly report, week of {{dateIn $d.Week}}</h1>
+<h1>Weekly report, week of {{niceDate $d.Week}}</h1>
 <p class="noprint"><a href="/reports/week?week={{dateIn $d.Prev}}">← Previous week</a> · <a href="/reports/week?week={{dateIn $d.Next}}">Next week →</a> · <button onclick="window.print()">Print</button></p>
 <div class="tiles"><div class="tile">Played<b>{{$d.Played}} of {{$d.Need}}</b>{{pct $d.Played $d.Need}}</div>
 <div class="tile">Made up after a miss<b>{{$d.MadeUp}}</b></div><div class="tile">Lost<b>{{$d.Lost}}</b></div>
@@ -296,7 +301,7 @@ If this list is long early in a week too, the station has sold more plays than i
 <h2>Notices not played</h2><table><tr><th>When</th><th>Programme</th><th>Item</th><th>Why</th></tr>
 {{range $d.Notices}}<tr><td>{{local .When}}</td><td>{{.Programme}}</td><td>{{.Item}}</td><td>{{.Reason}}</td></tr>{{else}}<tr><td colspan="4" class="muted">None.</td></tr>{{end}}</table>
 <h2>Recordings ending in the next 14 days</h2><table><tr><th>Recording</th><th>Ends</th></tr>
-{{range $d.Expiring}}<tr><td><a href="/recordings/{{.ID}}">{{.Title}}</a></td><td>{{dateIn .ValidTo}}</td></tr>{{else}}<tr><td colspan="2" class="muted">None.</td></tr>{{end}}</table>
+{{range $d.Expiring}}<tr><td><a href="/recordings/{{.ID}}">{{.Title}}</a></td><td>{{niceDate .ValidTo}}</td></tr>{{else}}<tr><td colspan="2" class="muted">None.</td></tr>{{end}}</table>
 {{template "foot" .}}{{end}}
 
 {{define "settings"}}{{template "head" .}}{{$d := .Data}}
@@ -305,7 +310,7 @@ If this list is long early in a week too, the station has sold more plays than i
 <label for="{{.Key}}">{{.Label}} ({{.Unit}})</label><input type="text" id="{{.Key}}" name="{{.Key}}" value="{{.Value}}" style="max-width:160px">
 {{if .Help}}<p class="help">{{.Help}}</p>{{end}}{{end}}
 <p><button class="primary">Save</button></p></form>
-<h2>Fixed safeguards (not settings, R29)</h2><ul>
+<h2>Built-in safeguards (can't be changed)</h2><ul>
 <li>Counted sponsorship never exceeds 300 seconds in a clock hour.</li>
 <li>Every play is logged, and the log can't be edited; corrections are added as notes.</li>
 <li>Whether an item counts is set by its deal or recording, never by the presenter.</li>
@@ -332,6 +337,7 @@ If this list is long early in a week too, the station has sold more plays than i
 <h2>Add a user or reset a password</h2>
 <form method="post" action="/users"><label for="un">Name</label><input type="text" id="un" name="name" required>
 <label for="ur">Role</label><select id="ur" name="role"><option value="manager">manager</option><option value="admin">admin</option></select>
+<p class="help">Managers can do everything except studio players and users; admins can do those too.</p>
 <label for="up">Password (at least 8 characters)</label><input type="password" id="up" name="password" autocomplete="new-password" required>
 <p><button class="primary">Save</button></p></form>
 {{template "foot" .}}{{end}}

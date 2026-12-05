@@ -142,6 +142,25 @@ var funcs = template.FuncMap{
 	"oneDP": func(v float64) string { return fmt.Sprintf("%.1f", v) },
 	"query": url.QueryEscape,
 	"list":  func(v ...string) []string { return v },
+	// Plain names for stored codes, so the pages never show "programme_promo".
+	"kindName":     func(k model.Kind) string { return kindName(k) },
+	"groupName":    groupName,
+	"strengthName": func(s model.Strength) string { return strengthName[s] },
+	"variantName":  func(v string) string { return variantName[v] },
+	"stateName":    func(s string) string { return stateName(s) },
+	"studioName":   studioName,
+	"modeName": func(m model.PromoMode) string {
+		if m == model.Manual {
+			return "Manual"
+		}
+		return "Automatic"
+	},
+	"niceDate": func(d clock.Date) string {
+		if d.IsZero() {
+			return ""
+		}
+		return clock.At(d, 12*60).Format("Mon 2 Jan 2006")
+	},
 	"navItems": func() [][3]string {
 		return [][3]string{{"This week", "/", "dashboard"}, {"Deals", "/deals", "deals"}, {"Recordings", "/recordings", "recordings"},
 			{"Programmes", "/programmes", "programmes"}, {"Plan", "/plan", "plan"}, {"Log", "/log", "log"},
@@ -201,6 +220,7 @@ func (a *App) Handler() http.Handler {
 	page("GET /reports/sponsor", a.sponsorReport)
 	page("GET /reports/week", a.weekReport)
 	page("GET /settings", a.settingsPage)
+	page("GET /help", func(w http.ResponseWriter, r *http.Request, u User) { a.renderTitled(w, "help", "Help", nil, &u) })
 	page("POST /settings", a.settingsSave)
 	admin("GET /players", a.playersPage)
 	admin("POST /players/{id}", a.playerSave)

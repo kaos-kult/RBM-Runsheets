@@ -20,6 +20,7 @@ Go implementation of the design in [`docs/DESIGN.md`](docs/DESIGN.md) (v4), whic
 | `internal/winaudio` and `rbm audio-check` | Default output's name, volume and mute through Windows Core Audio. The player checks every 30 s, shows a warning and alerts you. Compiles for Windows; **not yet run on Windows** |
 | `docs/RUNBOOK.md` | Where things are, what each alert means, upgrades, restoring the NUC, weekly checks |
 | `docs/how-to-take-a-break.html` | One-page presenter card for each studio. Open it in a browser and print on A4 |
+| `internal/web/templates/help.html` | "Managing sponsorship", the guide for station management. It is the Help page in the management pages and prints cleanly |
 | Daily log files | `C:\RBM\logs\<role>-<date>.log`, kept 30 days |
 
 Dependencies: `modernc.org/sqlite` (embedded SQLite), `github.com/hajimehoshi/go-mp3` (MP3 decoding) and `github.com/ebitengine/oto/v3` (sound output). All are pure Go on Windows: `GOOS=windows go build` gives a 23 MB `rbm.exe` with nothing else to install.

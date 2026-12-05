@@ -123,16 +123,17 @@ func TestEveryPageRenders(t *testing.T) {
 		"/recordings":                 "Upload a recording",
 		"/recordings?status=approved": "approved",
 		"/programmes":                 "The Sunday View",
-		"/programmes/SUN-0800":        "Due items",
+		"/programmes/SUN-0800":        "Played in every episode",
 		"/plan":                       "Planned sponsorship",
 		"/plan?week=2026-12-07":       "Planned sponsorship",
-		"/log":                        "Log, broadcast day",
+		"/log":                        "Log for ",
 		"/compliance":                 "Counted sponsorship aired",
 		"/reports":                    "Sponsor report",
 		"/reports/week":               "Weekly report",
 		"/settings":                   "Working target per clock hour",
 		"/players":                    "Studio players",
 		"/users":                      "Sam",
+		"/help":                       "Your weekly check",
 	} {
 		code, body := s.get(path)
 		// A template error part-way through still sends 200, so also require the page's end.
@@ -142,7 +143,7 @@ func TestEveryPageRenders(t *testing.T) {
 	}
 	// A plan hour with spots left.
 	h := clock.At(clock.D(2026, time.December, 3), 8*60).Unix()
-	if code, body := s.get("/plan/hour?t=" + strconv.FormatInt(h, 10)); code != 200 || !strings.Contains(body, "Spots left") || !strings.Contains(body, "</html>") || !strings.Contains(body, "make-up") && !strings.Contains(body, "open") {
+	if code, body := s.get("/plan/hour?t=" + strconv.FormatInt(h, 10)); code != 200 || !strings.Contains(body, "Spots left") || !strings.Contains(body, "</html>") || !strings.Contains(body, "make-up") && !strings.Contains(body, "still to play") {
 		t.Errorf("plan hour: %d\n%.300s", code, body[max(0, len(body)-300):])
 	}
 }
