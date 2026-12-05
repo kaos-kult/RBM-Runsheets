@@ -366,3 +366,22 @@ func TestRandomInvariants(t *testing.T) {
 		t.Fatalf("random cases don't exercise the rules enough")
 	}
 }
+
+// A show that has ended is never promoted, even by a featured promo, which
+// otherwise plays without the show airing soon.
+func TestNoPromosForEndedShows(t *testing.T) {
+	live, gone := rec("LIVE", "", model.KindProgrammePromo, 30_000), rec("GONE", "", model.KindProgrammePromo, 30_000)
+	live.Programme, live.Featured = "P2", 1
+	gone.Programme, gone.Featured = "P3", 1
+	st := station(t, nil, []*model.Recording{live, gone}, nil)
+	st.Programmes = append(st.Programmes,
+		&model.Programme{ID: "P2", Name: "Monthly Show", Weekday: "Friday", Start: "20:00", End: "22:00"},
+		&model.Programme{ID: "P3", Name: "Ended Show", Weekday: "Tuesday", Start: "20:00", End: "22:00", ActiveTo: day.AddDays(-1)})
+	if err := st.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	got := ChoosePromos(st, st.Programme("P1"), clock.At(day, 10*60), PromoHistory{})
+	if len(got) != 1 || got[0].ID != "LIVE" {
+		t.Fatalf("only the running show's featured promo should be offered, got %v", got)
+	}
+}

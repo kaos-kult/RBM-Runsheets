@@ -106,6 +106,11 @@ func ChoosePromos(st *model.Station, onAir *model.Programme, now time.Time, h Pr
 		if r.Kind != model.KindProgrammePromo || !r.Usable(day) || r.Programme == onAir.ID {
 			continue
 		}
+		// Never promote a show that has ended (or no longer exists), even a
+		// featured promo, which may otherwise play between airings.
+		if p := st.Programme(r.Programme); p == nil || !p.ActiveTo.IsZero() && p.ActiveTo.Before(day) {
+			continue
+		}
 		if t, ok := h.LastPlayed[r.ID]; ok && gap > 0 && now.Sub(t) < gap {
 			continue
 		}
