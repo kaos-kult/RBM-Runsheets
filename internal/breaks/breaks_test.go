@@ -385,3 +385,61 @@ func TestNoPromosForEndedShows(t *testing.T) {
 		t.Fatalf("only the running show's featured promo should be offered, got %v", got)
 	}
 }
+
+// The suggested length shares the hour's sponsorship between the breaks still
+// to come (one every 15 minutes), so presenters are nudged toward several short
+// breaks; late in the hour it suggests everything left.
+func TestSuggestedLengthSpreadsTheHour(t *testing.T) {
+	var deals []*model.Deal
+	var recs []*model.Recording
+	for _, id := range []string{"A", "B", "C", "D", "E", "F", "G", "H"} {
+		deals = append(deals, deal(id, model.Target, ""))
+		recs = append(recs, rec(id, id, model.KindSponsorship, 30_000))
+	}
+	st := station(t, deals, recs, nil)
+	build := func(min int) Result {
+		start := clock.At(day, 9*60+min)
+		var left []LeftToPlay
+		for _, d := range deals {
+			left = append(left, leftToPlay(st, d.ID+"1", d.ID, clock.HourStart(start)))
+		}
+		return Build(Request{St: st, Start: start, Day: day, Mode: model.Manual, LeftToPlay: left})
+	}
+	for _, c := range []struct{ min, want int }{{0, 60_000}, {20, 90_000}, {40, 120_000}, {50, 240_000}} {
+		if r := build(c.min); r.DefaultMS != c.want || r.TotalMS != c.want {
+			t.Errorf("at 9:%02d suggest %d s, got default %d total %d", c.min, c.want/1000, r.DefaultMS, r.TotalMS)
+		}
+	}
+	st.Settings.BreakEveryMin = 60
+	if r := build(0); r.DefaultMS != 240_000 {
+		t.Errorf("one break an hour should suggest everything, got %d", r.DefaultMS)
+	}
+}
+
+// A shorter suggested break still opens with a station ID and closes with the
+// show's own ID in Automatic mode.
+func TestSuggestedBreakKeepsItsIDs(t *testing.T) {
+	var deals []*model.Deal
+	var recs []*model.Recording
+	for _, id := range []string{"A", "B", "C", "D", "E", "F", "G", "H"} {
+		deals = append(deals, deal(id, model.Target, ""))
+		recs = append(recs, rec(id, id, model.KindSponsorship, 30_000))
+	}
+	own, sid := rec("own", "", model.KindProgrammeID, 8_000), rec("sid", "", model.KindStationID, 6_000)
+	promos := []*model.Recording{rec("p1", "", model.KindProgrammePromo, 20_000), rec("p2", "", model.KindProgrammePromo, 25_000)}
+	st := station(t, deals, append(append(recs, own, sid), promos...), nil)
+	start := clock.At(day, 9*60)
+	var left []LeftToPlay
+	for _, d := range deals {
+		left = append(left, leftToPlay(st, d.ID+"1", d.ID, start))
+	}
+	r := Build(Request{St: st, Start: start, Day: day, Mode: model.Automatic, LeftToPlay: left,
+		OwnIDs: []*model.Recording{own}, StationIDs: []*model.Recording{sid}, Promos: promos})
+	groups := map[Group]int{}
+	for _, it := range r.Items {
+		groups[it.Group]++
+	}
+	if groups[GOwnID] != 1 || groups[GStationID] != 1 || groups[GSponsor] == 0 || groups[GSponsor] == 8 {
+		t.Fatalf("want a short break with both IDs, got %v (%d s)", groups, r.TotalMS/1000)
+	}
+}

@@ -75,6 +75,11 @@ type Settings struct {
 	PromoMinPerHour int `json:"promoMinPerHour"`
 	SliderMinMS     int `json:"sliderMinMs"`
 	SliderMaxMS     int `json:"sliderMaxMs"`
+	// BreakEveryMin is how often presenters are encouraged to take a break.
+	// The suggested length shares what's left this hour between the breaks
+	// still to come, so the hour gets several short breaks rather than one
+	// long one that sends listeners to another station.
+	BreakEveryMin int `json:"breakEveryMin"`
 	HorizonDays     int `json:"horizonDays"`
 	// TargetLUFS is the loudness every recording is brought to on playback.
 	// Its starting value is the imported library's median (design 9).
@@ -106,6 +111,9 @@ func (s *Settings) Defaults() {
 	}
 	if s.SliderMaxMS == 0 {
 		s.SliderMaxMS = 600_000
+	}
+	if s.BreakEveryMin == 0 {
+		s.BreakEveryMin = 15
 	}
 	if s.HorizonDays == 0 {
 		s.HorizonDays = 14

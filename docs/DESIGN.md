@@ -267,7 +267,7 @@ Sheets list items per hour, not per break, so the top of the sheet corresponds t
 **Output.** The item list, the total length, the counted seconds this break adds, the hour's counted total afterwards, and anything left to play that didn't fit, along with the reason ("over the hour's limit" or "beyond the length you chose").
 
 ### 5.2 Slider behaviour (R2)
-- **Starting position:** the length needed to clear what's left to play this hour, plus due items, plus (in Automatic) a station ID and the show's own ID. It is rounded up to the next whole item.
+- **Starting position (changed 6 Dec 2026):** this break's share of what's left this hour. Sponsorship, notices and required promos left to play are divided between the breaks still to come this clock hour, one every `breakEveryMin` minutes (default 15), rounded up to whole items. Items that must go in now (show-start items, openers) and, in Automatic, a station ID and the show's own ID are added on top. In the last `breakEveryMin` minutes of the hour it is everything left. Several short breaks keep listeners better than one long one, which sends them to another station.
 - **Minimum:** in a programme's first break, the slider can't go below the length of its openers and any show-start items still unplayed.
 - **Dragging:** each drag recalculates the break. The builder runs in microseconds, so the preview updates live.
 - **Range:** from the minimum to the maximum length setting (default 30 s to 10 min).

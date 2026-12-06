@@ -113,7 +113,7 @@ func Build(r Request) Result {
 	}
 	minMS := max(set.SliderMinMS, mandatory)
 	def := selectItems(r, set.SliderMaxMS, false)
-	defMS := clamp(def.total, minMS, set.SliderMaxMS)
+	defMS := clamp(suggested(r, def), minMS, set.SliderMaxMS)
 
 	L := r.LengthMS
 	if L == 0 {
@@ -139,6 +139,51 @@ func Build(r Request) Result {
 		}
 		items, sel.leftOut = dropLastCounted(items, sel.leftOut, ReasonLimit)
 	}
+}
+
+// BreaksLeft is how many breaks the presenter is encouraged to take in the
+// rest of the clock hour: one every BreakEveryMin minutes, and at least one.
+func BreaksLeft(r Request) int {
+	every := r.St.Settings.BreakEveryMin
+	if every <= 0 || r.Start.IsZero() {
+		return 1
+	}
+	left := clock.NextHour(clock.HourStart(r.Start)).Sub(r.Start)
+	n := int((left + time.Duration(every)*time.Minute - time.Minute) / (time.Duration(every) * time.Minute))
+	return max(n, 1)
+}
+
+// suggested is the length the slider starts at. Rather than everything left
+// this hour in one long break, it is this break's share: what's left
+// (sponsors, notices and required promos) divided between the breaks still to
+// come this hour, rounded up to whole items, plus anything that must go in
+// now (show-start items, openers) and the IDs that frame every break. Late in
+// the hour it becomes everything left, so nothing is stranded.
+func suggested(r Request, all selection) int {
+	n := BreaksLeft(r)
+	if n <= 1 {
+		return all.total
+	}
+	share := 0
+	for _, it := range all.items {
+		switch it.Group {
+		case GSponsor, GNotice, GPromo:
+			share += it.Recording.DurationMS
+		}
+	}
+	share = (share + n - 1) / n
+	got, total := 0, 0
+	for _, it := range all.items {
+		switch it.Group {
+		case GSponsor, GNotice, GPromo:
+			if got >= share {
+				continue
+			}
+			got += it.Recording.DurationMS
+		}
+		total += it.Recording.DurationMS
+	}
+	return total
 }
 
 type selection struct {

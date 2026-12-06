@@ -354,6 +354,7 @@ func settingFields(s model.Settings) []settingField {
 		{"repeatGap", "Promo repeat gap", "Minimum time between plays of the same promo for another programme. 0 allows repeats.", "minutes", strconv.Itoa(s.PromoRepeatGapMin)},
 		{"promoMin", "Promos for other programmes each hour", "At least this many play every clock hour, in Automatic and Manual. Breaks include them; promos played from the buttons count too.", "per hour", strconv.Itoa(s.PromoMinPerHour)},
 		{"lookahead", "Promo look-ahead", "Promote programmes airing within this many days.", "days", strconv.Itoa(s.PromoLookaheadDay)},
+		{"breakEvery", "Suggest a break every", "The studio screen's suggested break length is what's left this hour shared between the breaks still to come, so presenters are nudged toward several short breaks instead of one long one. Late in the hour it suggests everything left.", "minutes", strconv.Itoa(s.BreakEveryMin)},
 		{"sliderMin", "Break slider minimum", "", "seconds", strconv.Itoa(s.SliderMinMS / 1000)},
 		{"sliderMax", "Break slider maximum", "", "seconds", strconv.Itoa(s.SliderMaxMS / 1000)},
 		{"targetLufs", "Loudness target", "Every recording is played at this loudness. Changing it re-calculates every recording's gain.", "LUFS", fmt.Sprintf("%.1f", s.TargetLUFS)},
@@ -386,6 +387,11 @@ func (a *App) settingsSave(w http.ResponseWriter, r *http.Request, u User) {
 	s.PromoLookaheadDay = formInt(r, "lookahead")
 	s.PromoMinPerHour = formInt(r, "promoMin")
 	s.SliderMinMS = formInt(r, "sliderMin") * 1000
+	s.BreakEveryMin = formInt(r, "breakEvery")
+	if s.BreakEveryMin < 5 || s.BreakEveryMin > 60 {
+		back(w, r, "/settings", "Suggest a break every: between 5 and 60 minutes (60 means one break an hour).")
+		return
+	}
 	s.SliderMaxMS = formInt(r, "sliderMax") * 1000
 	lufs := formFloat(r, "targetLufs")
 	if s.PromoMinPerHour < 1 || s.PromoMinPerHour > 6 {
