@@ -459,3 +459,29 @@ func TestEarlyStopsShown(t *testing.T) {
 		t.Fatal("the weekly report should list breaks stopped early")
 	}
 }
+
+// A play cut in its last second and noted "Counted as played" counts in reports.
+func TestCountedAsPlayedNote(t *testing.T) {
+	s := newSite(t)
+	at := s.srv.Now().Add(-time.Hour)
+	rec := model.LogRecord{Seq: 1, Player: "studio-A", Type: "play", At: at,
+		Play: &model.Play{Studio: "A", Recording: "X", Started: at, OnAir: true, Counted: true, PlayedMS: 38_972, DurationMS: 39_993}}
+	rec.Hash = rec.ComputeHash()
+	if _, err := s.srv.DB.AddLog("studio-A", []model.LogRecord{rec}); err != nil {
+		t.Fatal(err)
+	}
+	ps, _ := s.srv.DB.Plays(at.Add(-time.Minute), at.Add(time.Minute))
+	if len(ps) != 1 || ps[0].Completed {
+		t.Fatalf("without a note the play is cut short: %+v", ps)
+	}
+	if err := s.srv.DB.AddNote("studio-A", 1, "Counted as played: went to air", "engineer"); err != nil {
+		t.Fatal(err)
+	}
+	ps, _ = s.srv.DB.Plays(at.Add(-time.Minute), at.Add(time.Minute))
+	if len(ps) != 1 || !ps[0].Completed || ps[0].PlayedMS != 38_972 {
+		t.Fatalf("the note should count it as played, keeping the seconds that aired: %+v", ps)
+	}
+	if bad, err := s.srv.DB.VerifyChain("studio-A"); err != nil || bad != 0 {
+		t.Fatalf("the log itself must be unchanged: %d %v", bad, err)
+	}
+}

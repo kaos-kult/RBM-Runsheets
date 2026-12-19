@@ -377,7 +377,51 @@ func (s *Server) Records(typ string, from, to time.Time) ([]model.LogRecord, err
 		}
 		out = append(out, r)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, s.applyCountedNotes(out)
+}
+
+// CountedAsPlayed starts a log note that counts a play cut short as played:
+// it went to air, but was stopped in its last moments (decided 19 Dec 2026,
+// for a sponsor read stopped one second before its end). The log record
+// itself is never changed; every reader sees the play as completed.
+const CountedAsPlayed = "Counted as played"
+
+func (s *Server) applyCountedNotes(recs []model.LogRecord) error {
+	short := false
+	for _, r := range recs {
+		if r.Play != nil && !r.Play.Completed {
+			short = true
+			break
+		}
+	}
+	if !short {
+		return nil
+	}
+	rows, err := s.db.Query(`SELECT player, seq FROM log_note WHERE note LIKE ?`, CountedAsPlayed+"%")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	counted := map[string]bool{}
+	for rows.Next() {
+		var p string
+		var seq int64
+		if err := rows.Scan(&p, &seq); err != nil {
+			return err
+		}
+		counted[fmt.Sprintf("%s|%d", p, seq)] = true
+	}
+	for i := range recs {
+		if p := recs[i].Play; p != nil && !p.Completed && counted[fmt.Sprintf("%s|%d", recs[i].Player, recs[i].Seq)] {
+			c := *p
+			c.Completed = true // PlayedMS stays what aired, for the hour's limit
+			recs[i].Play = &c
+		}
+	}
+	return rows.Err()
 }
 
 // Plays returns plays (as the planner wants them) started in [from, to).
