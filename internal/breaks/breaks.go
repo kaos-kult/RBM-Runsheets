@@ -84,9 +84,11 @@ type Leftover struct {
 }
 
 const (
-	ReasonLength  = "beyond the length you chose"
-	ReasonLimit   = "over the hour's sponsorship limit"
-	ReasonNoAudio = "no valid recording"
+	ReasonLength      = "beyond the length you chose"
+	ReasonLimit       = "over the hour's sponsorship limit"
+	ReasonNoAudio     = "no valid recording"
+	ReasonNoticeAlone = "in your next break: the notice plays on its own"
+	ReasonOwnBreak    = "plays on its own, in a break of its own"
 )
 
 // Result is a built break.
@@ -99,6 +101,9 @@ type Result struct {
 	LeftOut     []Leftover
 	MinMS       int
 	DefaultMS   int
+	// NoticeOnly: this break is a notice (CNB, BMCC) on its own, with
+	// nothing before or after it (decided 19 Dec 2026); its length is fixed.
+	NoticeOnly bool
 }
 
 // Build builds a break. It never lets counted sponsorship exceed the working
@@ -109,6 +114,14 @@ func Build(r Request) Result {
 	for _, d := range r.Due {
 		if d.Recording != nil && (d.Rule.Strength == model.ShowStart || (d.Rule.Strength == model.Opener && r.FirstBreak)) {
 			mandatory += d.Recording.DurationMS
+		}
+	}
+	// Notices play on their own (decided 19 Dec 2026, management's wish):
+	// once anything that must open the show has played, the next break is
+	// the notice alone, and sponsors wait for the break after.
+	if mandatory == 0 {
+		if res, ok := noticeBreak(r); ok {
+			return res
 		}
 	}
 	minMS := max(set.SliderMinMS, mandatory)
@@ -155,7 +168,7 @@ func BreaksLeft(r Request) int {
 
 // suggested is the length the slider starts at. Rather than everything left
 // this hour in one long break, it is this break's share: what's left
-// (sponsors, notices and required promos) divided between the breaks still to
+// (sponsors and required promos) divided between the breaks still to
 // come this hour, rounded up to whole items, plus anything that must go in
 // now (show-start items, openers) and the IDs that frame every break. Late in
 // the hour it becomes everything left, so nothing is stranded.
@@ -184,6 +197,31 @@ func suggested(r Request, all selection) int {
 		total += it.Recording.DurationMS
 	}
 	return total
+}
+
+// noticeBreak is a break of the first due notice alone, if one can play now
+// within the hour's limit (a BMCC notice may count while undecided).
+func noticeBreak(r Request) (Result, bool) {
+	for _, d := range r.Due {
+		if d.Rule.Strength != model.Notice || d.Recording == nil {
+			continue
+		}
+		items := []Item{{Group: GNotice, Recording: d.Recording, Counted: d.Recording.Counts}}
+		hc, ok := hourTotals(r, items, r.St.Settings.TargetCapMS)
+		if !ok {
+			continue
+		}
+		ms := d.Recording.DurationMS
+		res := Result{Items: items, LengthMS: ms, TotalMS: ms, HourCounted: hc, MinMS: ms, DefaultMS: ms, NoticeOnly: true}
+		if d.Recording.Counts {
+			res.CountedMS = ms
+		}
+		for _, o := range r.LeftToPlay {
+			res.LeftOut = append(res.LeftOut, Leftover{Allotment: o.Allotment.ID, Deal: o.Deal.ID, Title: o.Deal.Sponsor, Reason: ReasonNoticeAlone})
+		}
+		return res, true
+	}
+	return Result{}, false
 }
 
 type selection struct {
@@ -266,20 +304,12 @@ func selectItems(r Request, L int, promos bool) selection {
 		uses[rec.ID]++
 		add(Item{Group: GSponsor, Recording: rec, Allotment: o.Allotment.ID, Deal: o.Deal.ID})
 	}
-	// 3. Notices, while they fit.
+	// 3. Notices never go in an ordinary break: they play on their own, in
+	// a break of their own (see noticeBreak). Say so on the preview.
 	for _, d := range r.Due {
-		if d.Rule.Strength != model.Notice || d.Recording == nil {
-			continue
+		if d.Rule.Strength == model.Notice && d.Recording != nil {
+			s.leftOut = append(s.leftOut, Leftover{Title: d.Recording.Title, Reason: ReasonOwnBreak})
 		}
-		if overLimit(d.Recording) {
-			s.leftOut = append(s.leftOut, Leftover{Title: d.Recording.Title, Reason: ReasonLimit})
-			continue
-		}
-		if s.total+d.Recording.DurationMS > L {
-			s.leftOut = append(s.leftOut, Leftover{Title: d.Recording.Title, Reason: ReasonLength})
-			continue
-		}
-		add(Item{Group: GNotice, Recording: d.Recording})
 	}
 	// 4. The hour's required promos for other programmes, in both modes
 	// (decided 1 Dec 2026). Promos already played this hour, from a break or

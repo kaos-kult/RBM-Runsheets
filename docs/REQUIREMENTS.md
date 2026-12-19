@@ -54,7 +54,7 @@ This replaces the earlier plan, which still printed run sheets. Requirements are
 - **R4c.** New programmes start in **Automatic** (decided; a management setting, R28).
 - **R4d.** The mode switch is **on the main studio screen**, next to the break control, as a two-way switch: Automatic / Manual. It is never inside a settings menu (decided). Changing it takes effect from the next break.
 - **R4e.** **The mode must be obvious to every presenter, including those least used to computers** (decided):
-    - **Plain words, always visible.** The current mode is stated in a sentence, not just a label, for example "AUTOMATIC – breaks include station and show IDs, and promos" or "MANUAL – breaks are sponsors, notices and the hour's promo; play your IDs yourself".
+    - **Plain words, always visible.** The current mode is stated in a sentence, not just a label, for example "AUTOMATIC – breaks include station and show IDs, and promos" or "MANUAL – breaks are sponsors and the hour's promo; play your IDs yourself".
     - **Colour plus words.** Each mode has its own colour across the whole screen edge, and the break button carries the same colour and wording. Colour is never the only signal.
     - **In the preview.** Every break preview lists what it will play, with IDs and promos marked, so a presenter can see the mode's effect before pressing play.
     - **At the start of each show.** When a programme comes on air, the screen shows a large notice of its mode that stays until the presenter taps OK.

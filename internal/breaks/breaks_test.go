@@ -105,13 +105,13 @@ func TestShowStartAndOpenersAlwaysIn(t *testing.T) {
 	}
 	var cnbLeft bool
 	for _, l := range r.LeftOut {
-		cnbLeft = cnbLeft || (l.Title == "cnb" && l.Reason == ReasonLength)
+		cnbLeft = cnbLeft || (l.Title == "cnb" && l.Reason == ReasonOwnBreak)
 	}
 	if !cnbLeft {
-		t.Fatalf("CNB should be reported as not fitting: %+v", r.LeftOut)
+		t.Fatalf("CNB should be reported as playing in a break of its own: %+v", r.LeftOut)
 	}
-	// Default length includes everything left to play and due.
-	if r.DefaultMS != 20_000+12_000+125_000+40_000 {
+	// Default length: the openers and the sponsor (notices play on their own).
+	if r.DefaultMS != 20_000+12_000+40_000 {
 		t.Fatalf("default length %d", r.DefaultMS)
 	}
 }
@@ -128,7 +128,8 @@ func TestOrderAndPromos(t *testing.T) {
 		recs, []*model.DueRule{{ID: "n", Item: "CNB", Strength: model.Notice}})
 	start := clock.At(day, 9*60+20)
 	due := Pending(st, RulesFor(st, st.Programme("P1"), nil), 1, day, map[string]bool{})
-	req := Request{St: st, Start: start, Day: day, LengthMS: 240_000, Mode: model.Automatic, Due: due,
+	_ = due // the CNB plays on its own (see TestNoticePlaysAlone)
+	req := Request{St: st, Start: start, Day: day, LengthMS: 240_000, Mode: model.Automatic,
 		OwnIDs:     []*model.Recording{st.Recording("own")},
 		Promos:     []*model.Recording{st.Recording("p1"), st.Recording("p2"), st.Recording("p3")},
 		LeftToPlay: []LeftToPlay{leftToPlay(st, "a1", "A", start), leftToPlay(st, "b1", "B", start), leftToPlay(st, "c1", "C", start)}}
@@ -152,10 +153,10 @@ func TestOrderAndPromos(t *testing.T) {
 	if r.TotalMS > 240_000 {
 		t.Fatalf("break %d ms longer than chosen 240 s", r.TotalMS)
 	}
-	// 10 + 60 + 120 = 190 s before promos; 50 s left: p1 (30) fits, p2 (25) doesn't,
-	// then the snap swaps p1 for p3 (45 s), closest to the chosen length.
-	if r.TotalMS != 235_000 {
-		t.Fatalf("want 235 s after snapping, got %d: %+v", r.TotalMS, r.Items)
+	// 120 s of sponsors, the hour's promo p1 (30) and the own ID (10) = 160 s;
+	// then p2 (25) and p3 (45) fill to 230 s, and nothing longer fits the last 10 s.
+	if r.TotalMS != 230_000 {
+		t.Fatalf("want 230 s, got %d: %+v", r.TotalMS, r.Items)
 	}
 	// Manual: no IDs, and only the hour's required promo (one by default).
 	req.Mode = model.Manual
@@ -441,5 +442,42 @@ func TestSuggestedBreakKeepsItsIDs(t *testing.T) {
 	}
 	if groups[GOwnID] != 1 || groups[GStationID] != 1 || groups[GSponsor] == 0 || groups[GSponsor] == 8 {
 		t.Fatalf("want a short break with both IDs, got %v (%d s)", groups, r.TotalMS/1000)
+	}
+}
+
+// A due notice (CNB, BMCC) plays in a break on its own, with nothing before
+// or after it, once the show's openers have played (decided 19 Dec 2026).
+func TestNoticePlaysAlone(t *testing.T) {
+	recs := []*model.Recording{
+		rec("ack", "ACK", model.KindStationID, 12_000), rec("cnb", "CNB", model.KindCommunity, 125_000),
+		rec("a", "A", model.KindSponsorship, 40_000), rec("own", "", model.KindProgrammeID, 10_000),
+		rec("p1", "", model.KindProgrammePromo, 30_000),
+	}
+	rules := []*model.DueRule{{ID: "r2", Item: "ACK", Strength: model.Opener}, {ID: "r3", Item: "CNB", Strength: model.Notice, Hour: 1}}
+	st := station(t, []*model.Deal{deal("A", model.Target, "")}, recs, rules)
+	start := clock.At(day, 9*60+5)
+	req := Request{St: st, Start: start, Day: day, Mode: model.Automatic, FirstBreak: true,
+		Due:    Pending(st, RulesFor(st, st.Programme("P1"), nil), 1, day, map[string]bool{}),
+		OwnIDs: []*model.Recording{st.Recording("own")}, Promos: []*model.Recording{st.Recording("p1")},
+		LeftToPlay: []LeftToPlay{leftToPlay(st, "a1", "A", start)}}
+	// First break: the Acknowledgement opens the show; the CNB waits.
+	if r := Build(req); r.NoticeOnly {
+		t.Fatalf("the openers come first: %+v", r.Items)
+	}
+	// Openers played: the next break is the CNB alone, whatever length was asked for.
+	req.FirstBreak = false
+	req.Due = Pending(st, RulesFor(st, st.Programme("P1"), nil), 1, day, map[string]bool{"ACK": true})
+	req.LengthMS = 300_000
+	r := Build(req)
+	if !r.NoticeOnly || len(r.Items) != 1 || r.Items[0].Recording.ID != "cnb" || r.TotalMS != 125_000 || r.MinMS != 125_000 || r.DefaultMS != 125_000 {
+		t.Fatalf("want the CNB alone at its own length: %+v", r)
+	}
+	if len(r.LeftOut) != 1 || r.LeftOut[0].Reason != ReasonNoticeAlone {
+		t.Fatalf("the sponsor should wait for the next break: %+v", r.LeftOut)
+	}
+	// CNB played: back to ordinary breaks, with no notice in them.
+	req.Due = Pending(st, RulesFor(st, st.Programme("P1"), nil), 1, day, map[string]bool{"ACK": true, "CNB": true})
+	if r := Build(req); r.NoticeOnly || len(r.Items) == 0 {
+		t.Fatalf("an ordinary break should follow: %+v", r)
 	}
 }

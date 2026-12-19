@@ -49,6 +49,7 @@ type State struct {
 	SliderMin    int        `json:"sliderMin"`
 	SliderMax    int        `json:"sliderMax"`
 	SliderDef    int        `json:"sliderDefault"`
+	NoticeOnly   bool       `json:"noticeOnly"` // the next break is a notice on its own, at a fixed length
 	Playing      *PlayView  `json:"playing"`
 	Own          []ItemView `json:"own"`
 	Station      []ItemView `json:"station"`
@@ -194,6 +195,9 @@ func (e *Engine) State() State {
 	req := e.request(v, 0)
 	def := breaks.Build(req)
 	s.SliderMin, s.SliderMax, s.SliderDef = def.MinMS, set.SliderMaxMS, def.DefaultMS
+	if def.NoticeOnly {
+		s.SliderMax, s.NoticeOnly = def.MinMS, true
+	}
 	// What's left to play this hour, as the presenter sees it.
 	for _, o := range v.leftToPlay {
 		s.LeftCount++
@@ -295,7 +299,7 @@ func (e *Engine) Handler() http.Handler {
 				leftOut = append(leftOut, l.Title+": "+l.Reason)
 			}
 		}
-		return map[string]any{"items": PreviewView(res), "totalMs": res.TotalMS, "countedMs": res.CountedMS, "leftOut": leftOut}, nil
+		return map[string]any{"items": PreviewView(res), "totalMs": res.TotalMS, "countedMs": res.CountedMS, "leftOut": leftOut, "noticeOnly": res.NoticeOnly}, nil
 	})
 	post("/start", func(r *http.Request) (any, error) {
 		body, err := read(r)

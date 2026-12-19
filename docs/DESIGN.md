@@ -48,7 +48,7 @@ The server re-plans as plays come in, so missed spots move to later hours. Its w
 | **Deal** | One sponsor agreement: quota (per week, or a total over a period), dates, obligation (Contracted / Target / Filler), priority, restrictions, recordings. |
 | **Slot** | One clock hour of one programme on one date (e.g. Sun 29 Nov, 08:00, The Sunday View). If a programme changes at half past, two programmes share the clock hour, and they **share the hour's counted capacity** (R12). |
 | **Allotment** | "One play of deal X is planned for slot S". The planner creates allotments; plays satisfy them. Each has a *waiting-since* time, so the one waiting longest goes first (R4). |
-| **Due rule** | A rule that makes an uncounted item due in a programme: which item (a recording, or a group such as CNB), which programmes, which hour, how often, and how firmly. **Show-start items** (content warning, Codes of Practice) play at the very start of the programme. **Openers** (Acknowledgement or Welcome to Country) always go in the programme's first break. **Notices** (CNB, BMCC) go in when they fit. A rule can **carry forward** to the next programme that airs if its own programme doesn't go ahead. The starting rules are taken from today's sheets (section 18). |
+| **Due rule** | A rule that makes an uncounted item due in a programme: which item (a recording, or a group such as CNB), which programmes, which hour, how often, and how firmly. **Show-start items** (content warning, Codes of Practice) play at the very start of the programme. **Openers** (Acknowledgement or Welcome to Country) always go in the programme's first break. **Notices** (CNB, BMCC) play in a break of their own, with nothing before or after them (decided 19 Dec 2026). A rule can **carry forward** to the next programme that airs if its own programme doesn't go ahead. The starting rules are taken from today's sheets (section 18). |
 | **Break** | One press of the break button: a list of items, fixed when the presenter presses Start. |
 | **Play** | One item that went to air, logged with start and end, whether it played fully, and whether it counts (R50). |
 
@@ -202,7 +202,7 @@ The break builder is a **pure function**: no clock, file or network access insid
    - **Show-start items** (content warning, Codes of Practice) are meant to play at the start of the show from the start-of-show card (6.2). Any that haven't played by the first break go first in it.
    - **Openers** are always added to the programme's first break, whatever L is: the slider's minimum rises to include them.
    - Anything already played (from the card, a button or an earlier break) is never added again.
-   - **Notices** are added while the break stays within L. One that doesn't fit stays due for the next break, and the screen says so (6.2).
+   - **Notices never go in an ordinary break (decided 19 Dec 2026, at management's request).** Once anything that must open the show has played, the next break is the first due notice **alone**, at its own length: the slider is replaced by "Next break: CNB on its own (2:06). Your sponsors play in the break after." Sponsors wait for the following break. A notice that would push counted sponsorship over the hour's target (a BMCC notice while undecided) waits instead. With CNB and BMCC both due, each gets its own break.
 3. **The hour's required promos (both modes, decided 1 Dec 2026).** Until `promoMinPerHour` promos for other programmes (default 1) have aired this clock hour in either studio, from breaks or buttons, the break includes promos to make up the difference, chosen as for filler below. They come after sponsorship and notices and before IDs when L is short; one that doesn't fit is shown as not in this break. In a short break the last promo may be swapped for one that better fits L.
 4. **IDs and more promos (Automatic mode only, R4a).**
    - **The show's own ID:** one of the programme's own IDs, rotating, in **every** break. It goes last, leading back into the show. IDs played from the buttons don't suppress this (R4b).
@@ -341,7 +341,7 @@ Sheets list items per hour, not per break, so the top of the sheet corresponds t
 ```
 Manual mode works the same way, with these differences:
 - the edge band and the button are blue;
-- the mode sentence reads "MANUAL – breaks are sponsors, notices and the hour's promo; play your IDs yourself";
+- the mode sentence reads "MANUAL – breaks are sponsors and the hour's promo; play your IDs yourself";
 - the preview lists no IDs, and promos only up to the hour's minimum.
 
 The "left this hour" line turns amber in the last 15 minutes of the hour (setting), with the words **"– take a break soon"**. Colour is never the only signal (R4e).
@@ -367,7 +367,7 @@ The "left this hour" line turns amber in the last 15 minutes of the hour (settin
   - **Tapping OK or Play** records that the programme is on air (5.1a).
 - **Notice still to play:** if a notice was left out of a break, the main screen shows "Still to play this show: Community Noticeboard (2:05)". In the last 20 minutes of the programme it turns amber with "– play it in your next break".
 - **No modal ever covers the safety buttons.** Cards and confirmations use the area above them.
-- **Mode switch confirmation** (R4e): "Switch to MANUAL? Breaks will play sponsors, notices and the hour's promo for another show, but no IDs. You'll play your show and station IDs. [Switch] [Cancel]". The change applies from the next break and is saved for the programme (R4a).
+- **Mode switch confirmation** (R4e): "Switch to MANUAL? Breaks will play sponsors and the hour's promo for another show, but no IDs. You'll play your show and station IDs. [Switch] [Cancel]". The change applies from the next break and is saved for the programme (R4a).
 - **Report a problem** (R46): one tap opens an optional short list (no sound / wrong item / screen frozen / other) and a **Send** button. The report is logged at once, and the server collects it on its next visit.
 
 **Look (decided): a vintage valve radio.** Chosen from two clickable previews (valve radio and cassette deck, kept in `design-previews/`).

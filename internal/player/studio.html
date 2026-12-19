@@ -305,6 +305,7 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
    <div id="showstartLine" class="line late" style="display:none"></div>
    <div id="noticeLine" class="line" style="display:none"></div>
    <div class="panel" id="breakArea">
+    <div class="line" id="noticeOnly" style="display:none"></div>
     <div class="lenrow"><span>Break length</span><span class="len" id="len">0:00</span>
      <input type="range" id="slider" min="30000" max="600000" step="1000" aria-label="break length"></div>
     <div id="previewWrap"><div id="preview"></div><div id="more">▼ more – scroll the list</div></div>
@@ -420,7 +421,7 @@ function fill(el, items, onclick, disabled, short) {
 function modeSentence(m, el) {
   el.replaceChildren();
   const b = document.createElement('b'); b.textContent = m === 'manual' ? 'MANUAL' : 'AUTOMATIC';
-  el.append(b, document.createTextNode(m === 'manual' ? ' – breaks are sponsors, notices and the hour’s promo; play your IDs yourself'
+  el.append(b, document.createTextNode(m === 'manual' ? ' – breaks are sponsors and the hour’s promo; play your IDs yourself'
     : ' – breaks include station and show IDs, and promos'));
 }
 // Shrink the programme name until it fits the dial.
@@ -480,12 +481,16 @@ function render() {
   if (s.showStartDue) { ss.replaceChildren(document.createTextNode((s.showStart.map(x=>x.title).join(' and ')) + ' not played yet'));
     const b=document.createElement('button'); b.textContent='Play it now'; b.onclick=()=>act('/ack',{play:true}); ss.appendChild(b); }
   const nl = $('noticeLine');
-  nl.style.display = s.notices && s.notices.length ? '' : 'none';
+  nl.style.display = s.notices && s.notices.length && !s.noticeOnly ? '' : 'none';
   nl.className = 'line ' + (s.noticeLate ? 'late' : '');
   if (s.notices && s.notices.length) nl.textContent = 'Still to play this show: ' + s.notices.map(n => n.title + ' (' + mmss(n.ms) + ')').join(', ') + (s.noticeLate ? ' – play it in your next break' : '');
   // Fader
   const sl = $('slider');
   sl.min = s.sliderMin || 30000; sl.max = s.sliderMax || 600000;
+  // A notice (CNB, BMCC) plays in a break of its own, at its own length.
+  document.querySelector('.lenrow').style.display = s.noticeOnly ? 'none' : '';
+  $('noticeOnly').style.display = s.noticeOnly ? '' : 'none';
+  if (s.noticeOnly) $('noticeOnly').textContent = 'Next break: ' + ((s.notices && s.notices[0] && s.notices[0].title) || 'the notice') + ' on its own (' + mmss(s.sliderMin) + '). Your sponsors play in the break after.';
   const occ = s.programme + s.hourLabel;
   if (!sliderTouched || occ !== lastOcc) { sl.value = s.sliderDefault || sl.min; lastOcc = occ; sliderTouched = false; schedulePreview(); }
   sl.style.setProperty('--fill', (100 * (sl.value - sl.min) / Math.max(1, sl.max - sl.min)) + '%');
@@ -553,7 +558,7 @@ function render() {
 function askMode(m) {
   if (!S || !S.onAir || (S.promoMode || 'auto') === m) return;
   $('modeTitle').textContent = 'Switch to ' + (m === 'manual' ? 'MANUAL' : 'AUTOMATIC') + '?';
-  $('modeText').textContent = m === 'manual' ? 'Breaks will play sponsors, notices and the hour’s promo for another show, but no IDs. You’ll play your show and station IDs with the buttons. This is remembered for ' + S.programme + '.'
+  $('modeText').textContent = m === 'manual' ? 'Breaks will play sponsors and the hour’s promo for another show, but no IDs. You’ll play your show and station IDs with the buttons. This is remembered for ' + S.programme + '.'
     : 'Breaks will also open with a station ID, close with your show ID, and play promos for other programmes. This is remembered for ' + S.programme + '.';
   $('modeYes').onclick = () => { hide('modebox'); act('/mode', {mode:m}); };
   show('modebox');
@@ -608,7 +613,7 @@ async function doPreview() {
     const t = document.createElement('span'); t.className = 't'; t.textContent = it.title;
     const em = document.createElement('em'); em.textContent = it.kind; c.append(t, em); return c; }));
   el.appendChild(chips);
-  if (p.leftOut && p.leftOut.length) { const l=document.createElement('div'); l.className = 'out'; l.textContent = 'Not in this break: ' + p.leftOut.join('; '); el.appendChild(l); }
+  if (p.leftOut && p.leftOut.length && !p.noticeOnly) { const l=document.createElement('div'); l.className = 'out'; l.textContent = 'Not in this break: ' + p.leftOut.join('; '); el.appendChild(l); }
   moreHint();
 }
 // If the list is longer than its space, say so; it scrolls, so nothing is ever hidden for good.
