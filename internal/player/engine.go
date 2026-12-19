@@ -615,15 +615,40 @@ func (e *Engine) Instant(recID string) error {
 	return e.play("button", []*Clip{c}, prog)
 }
 
-// Stop ends the break: it fades out, and everything unplayed stays left to play (R5).
-// There is deliberately no skip: skipping a sponsor would use up limit
-// seconds without delivering the play.
-func (e *Engine) Stop() {
+// Stop is Stop early, for emergencies only (decided 19 Dec 2026): the
+// break was meant to play through at the length the presenter chose. The
+// first press lets the current item finish, so a sponsor read is never cut
+// off; a second press (now) fades out at once. Everything unplayed stays
+// left to play (R5), and the stop is logged so management can see breaks
+// stopped early. There is deliberately no skip: skipping a sponsor would use
+// up limit seconds without delivering the play.
+func (e *Engine) Stop(now bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.stream != nil {
-		e.stream.Stop()
+	if e.stream == nil {
+		return
 	}
+	p := e.stream.Progress(0)
+	how := "after the current item"
+	if now {
+		e.stream.Stop()
+		how = "cut immediately"
+	} else {
+		e.stream.StopAfterCurrent()
+	}
+	var left []string
+	for i := p.Index + 1; i < len(p.Clips); i++ {
+		left = append(left, p.Clips[i].Rec.Title)
+	}
+	prog := ""
+	if occ, ok := plan.OccurrenceAt(e.bundle.Station, e.now(), e.cfg.Studio); ok {
+		prog = occ.Programme.ID
+	}
+	note := fmt.Sprintf("Stopped early (%s) with %d s left; not played: %s", how, p.TotalLeftMS/1000, strings.Join(left, "; "))
+	if len(left) == 0 {
+		note = fmt.Sprintf("Stopped early (%s) with %d s left, in the last item", how, p.TotalLeftMS/1000)
+	}
+	e.append(model.LogRecord{Type: "event", Event: &model.Event{Kind: "break_stopped", Programme: prog, Value: how, Note: note}})
 }
 
 // SetPromoMode is the presenter's mode switch, remembered per programme (R4a).

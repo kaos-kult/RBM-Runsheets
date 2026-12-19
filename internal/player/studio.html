@@ -203,9 +203,18 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
 #soon { margin-top:22px; font:800 26px var(--serif); letter-spacing:.12em; color:var(--amber); text-shadow:0 0 12px rgba(255,170,60,.8); text-align:center; }
 #breakbox.soon #soon { color:#fff; letter-spacing:.2em; animation:blink1 1s steps(2) infinite; }
 @keyframes blink1 { 50% { opacity:.45; } }
-#stopbtn { margin-top:20px; height:150px; width:100%; border-radius:20px; border:none; font:800 38px var(--serif); letter-spacing:.08em; color:#fff;
-  background:linear-gradient(180deg, #e2554a, #b3241b 55%, #7a120c); box-shadow:0 7px 0 #4a0905, 0 12px 20px rgba(0,0,0,.6); }
-#stopbtn:active { transform:translateY(5px); box-shadow:0 2px 0 #4a0905; }
+/* Emergency stop: small, and it must be held (decided 19 Dec 2026). A break
+   ends by itself at the length chosen; a habitual tap only explains that. */
+#stopwrap { margin-top:28px; }
+#stopbtn { position:relative; overflow:hidden; height:60px; width:100%; border-radius:14px; border:2px solid #7a120c; font:700 20px var(--sans);
+  letter-spacing:.06em; color:#ffd9d4; background:#3a0d08; box-shadow:0 3px 0 #1a0503; touch-action:none; user-select:none; }
+#stopbtn .fill { position:absolute; inset:0; width:0; background:linear-gradient(90deg, #b3241b, #e2554a); z-index:0; }
+#stopbtn.holding .fill { width:100%; transition:width 2s linear; }
+#stopbtn span { position:relative; z-index:1; }
+#stophint { display:none; margin-top:12px; padding:12px 14px; border-radius:12px; font:600 19px/1.35 var(--sans); color:#2a1003;
+  background:linear-gradient(180deg, #ffe6a8, #f2b544); border:2px solid #fff3c0; }
+#stophint.show { display:block; }
+#stophint b { display:block; font-size:21px; margin-bottom:4px; }
 #sparks { position:fixed; inset:0; pointer-events:none; z-index:50; }
 
 #cardbox, #modebox, #problembox { background:rgba(20,10,4,.86); align-items:center; justify-content:center; }
@@ -314,11 +323,12 @@ body.manual .scale { border-color:rgba(10,30,60,.7); }
    <div class="side" style="text-align:right"><span class="tag">Now playing</span><b id="nowTitle"></b><span id="itemLeft"></span></div>
    <div id="dialcol">
     <div class="bigdial"><svg id="ring" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="45"/><circle class="fg" id="ringfg" cx="50" cy="50" r="45"/></svg>
-     <div id="count"><span id="countNum">0:00</span><small>LEFT IN THIS BREAK</small></div></div>
+     <div id="count"><span id="countNum">0:00</span><small id="countSub">LEFT · ENDS BY ITSELF</small></div></div>
     <div id="soon">… then it's back to you</div>
    </div>
    <div class="side"><span class="tag">Next</span><b id="nextTitle"></b><span id="nextMore"></span>
-    <button id="stopbtn" onclick="act('/stop')">STOP BREAK</button></div>
+    <div id="stopwrap"><button id="stopbtn"><div class="fill"></div><span id="stoplabel">EMERGENCY STOP</span></button>
+     <div id="stophint"></div></div></div>
   </div>
 
   <div class="overlay" id="cardbox"><div class="card marquee">
@@ -373,6 +383,30 @@ async function post(path, body) {
   if (!r.ok) { flash((j && j.error) || 'Something went wrong'); return null; }
   return j;
 }
+// Emergency stop: hold for 2 seconds. The first hold stops after the item on
+// air (a sponsor read is never cut off); holding again cuts at once. A tap
+// only explains what the button is for.
+let stopState = {stopping:false, leftMs:0}, stopTimer = null;
+function stopHint() {
+  const h = $('stophint');
+  h.innerHTML = '<b>For emergencies only</b>';
+  h.append(document.createTextNode('Hold this button for 2 seconds to stop the break early. You don’t need to stop it: choose the right length for your break before you start it, and let it play all the way through. This break ends by itself in ' + mmss(stopState.leftMs) + '.'));
+  h.classList.add('show'); clearTimeout(stopHint.t); stopHint.t = setTimeout(() => h.classList.remove('show'), 12000);
+}
+function stopRelease() {
+  const b = $('stopbtn');
+  if (!b.classList.contains('holding')) return;
+  b.classList.remove('holding');
+  if (stopTimer) { clearTimeout(stopTimer); stopTimer = null; stopHint(); }
+}
+$('stopbtn').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const b = $('stopbtn'); try { b.setPointerCapture(e.pointerId); } catch (_) {} b.classList.add('holding');
+  stopTimer = setTimeout(() => { stopTimer = null; b.classList.remove('holding'); $('stophint').classList.remove('show');
+    act('/stop', {now: stopState.stopping}); }, 2000);
+});
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => $('stopbtn').addEventListener(t, stopRelease));
+$('stopbtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); stopHint(); } });
 function act(path, body) { post(path, body).then(poll); }
 function flash(msg) { const e=$('err'); e.textContent = msg; e.style.display='block'; clearTimeout(flash.t); flash.t=setTimeout(()=>e.style.display='none', 8000); }
 function fill(el, items, onclick, disabled, short) {
@@ -477,7 +511,10 @@ function render() {
     $('ringfg').style.strokeDashoffset = RING * (1 - p.totalLeftMs / Math.max(1, breakTotal));
     const soon = p.totalLeftMs <= 10000;
     bb.classList.toggle('soon', soon);
-    $('soon').textContent = soon ? 'STAND BY – BACK TO YOU' : '… then it’s back to you';
+    $('soon').textContent = soon ? 'STAND BY – BACK TO YOU' : p.stopping ? 'Stopping after this item' : '… then it’s back to you';
+    $('countSub').textContent = p.stopping ? 'STOPPING AFTER THIS ITEM' : 'LEFT · ENDS BY ITSELF';
+    $('stoplabel').textContent = p.stopping ? 'HOLD TO CUT NOW' : 'EMERGENCY STOP';
+    stopState = {stopping: p.stopping, leftMs: p.totalLeftMs};
     $('nowTitle').textContent = cur ? cur.title : '';
     $('itemLeft').textContent = cur ? mmss(p.itemLeftMs) + ' left' : '';
     $('nextTitle').textContent = nxt ? nxt.title : 'Back to you!';
@@ -485,6 +522,7 @@ function render() {
   } else {
     if (wasPlaying) burst();
     hide('breakbox');
+    $('stophint').classList.remove('show');
   }
   wasPlaying = !!s.playing;
   moreHint(); // the list's space changes when the break screen closes or a line appears

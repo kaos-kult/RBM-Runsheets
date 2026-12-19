@@ -352,7 +352,7 @@ The "left this hour" line turns amber in the last 15 minutes of the hour (settin
 │                                   2:14                                           │
 │                        (huge, about half the screen height)                      │
 │  Now: Sponsor C02                0:31 left          Next: Sponsor C08            │
-│                               [ STOP BREAK ]                                     │
+│                               [EMERGENCY STOP]                                   │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 - **Last 10 seconds:** the countdown changes colour and shows "STAND BY – BACK TO YOU". It doesn't say "mic", because the presenter may go to music or another source.
@@ -377,7 +377,7 @@ The "left this hour" line turns amber in the last 15 minutes of the hour (settin
 - **"Will play" list:** a two-column numbered list in on-air order, each item with its kind in words (sponsor, notice, promo…) as well as a coloured edge, then anything not in this break and why. It has most of the column's height, and fits a typical break of a dozen items. A longer list scrolls and shows "▼ more – scroll the list", so an item is never silently hidden.
 - **Right column:** cream Bakelite buttons in three brass-edged panels: your show IDs, station IDs, promos.
 - **Bottom:** the Play now / Play next row, amber buttons with fire bans in red.
-- **During a break:** covers both columns but not the top bar or the Play next row. An "ON THE AIR" sign over a large lit dial with the countdown and a draining ring, now playing on the left, next and STOP BREAK on the right, and "… then it's back to you" underneath. In the last 10 seconds the dial turns red-hot and "STAND BY – BACK TO YOU" blinks once a second.
+- **During a break:** covers both columns but not the top bar or the Play next row. An "ON THE AIR" sign over a large lit dial with the countdown and a draining ring, now playing on the left, next and a small EMERGENCY STOP (hold 2 s; a tap explains it is for emergencies and the break ends by itself; the first hold finishes the item on air, a second cuts at once) on the right, the countdown labelled "ends by itself", and "… then it's back to you" underneath. In the last 10 seconds the dial turns red-hot and "STAND BY – BACK TO YOU" blinks once a second.
 - **Other states:** a shower of warm sparks when a break ends; hazard tape for test mode; a bulb-lit card ("Lights up on …!") at the start of a show. Playful touches stay out of warnings, the mode sentence, errors and limits, which stay plain.
 - **Guardrails, kept throughout:**
   - colour is never the only signal;
@@ -393,7 +393,7 @@ The "left this hour" line turns amber in the last 15 minutes of the hour (settin
 - **Contrast:** WCAG AAA contrast for all text.
 - **Click targets:** large buttons, at least 64 px tall, with generous spacing so a hurried click can't hit the wrong one. Buttons change clearly on hover.
 - **Slider:** a wide bar with a big handle. Clicking anywhere on the bar jumps to that length, and the mouse wheel over it steps one item at a time. Small mouse drags are easier than precise ones.
-- **Risky actions are well apart:** STOP BREAK is never next to Start.
+- **Risky actions are well apart:** EMERGENCY STOP is never next to Start, and must be held.
 - **No double actions:** a double-click on START BREAK starts one break only.
 - **No icon-only buttons**, and no right-click or keyboard shortcuts that presenters would need to know.
 

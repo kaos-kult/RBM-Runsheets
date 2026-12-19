@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"rbm/internal/model"
 )
 
 // dealtWith starts the log note that marks a studio report as handled.
@@ -78,4 +80,55 @@ func (a *App) reportDone(w http.ResponseWriter, r *http.Request, u User) {
 		return
 	}
 	back(w, r, "/", "Marked as dealt with. It stays in the log with your note.")
+}
+
+// earlyStop is one programme's breaks stopped early with Emergency stop.
+type earlyStop struct {
+	Programme string
+	Count     int
+	Last      time.Time
+	LastNote  string
+}
+
+// earlyStops counts breaks stopped early, per programme, between from and to
+// (decided 19 Dec 2026). Emergency stop is for emergencies; a programme
+// that stops breaks often is a presenter to have a word with.
+func (a *App) earlyStops(st *model.Station, from, to time.Time) []earlyStop {
+	recs, err := a.S.DB.Records("event", from, to)
+	if err != nil {
+		return nil
+	}
+	by := map[string]*earlyStop{}
+	for _, r := range recs {
+		if r.Event == nil || r.Event.Kind != "break_stopped" {
+			continue
+		}
+		name := r.Event.Programme
+		if p := st.Programme(name); p != nil {
+			name = p.Name
+		}
+		if name == "" {
+			name = "(no programme)"
+		}
+		e := by[name]
+		if e == nil {
+			e = &earlyStop{Programme: name}
+			by[name] = e
+		}
+		e.Count++
+		if r.At.After(e.Last) {
+			e.Last, e.LastNote = r.At, r.Event.Note
+		}
+	}
+	var out []earlyStop
+	for _, e := range by {
+		out = append(out, *e)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Programme < out[j].Programme
+	})
+	return out
 }

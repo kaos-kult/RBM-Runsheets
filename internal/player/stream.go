@@ -97,11 +97,22 @@ type Stream struct {
 	off      int // frames read of the current clip
 	consumed int // frames read in total
 	fade     int // frames left in a stop fade; -1 = not stopping
+	after    bool // stop when the current item ends (Stop early, first press)
 	done     bool
 	events   chan ItemEvent
 }
 
 const fadeFrames = Rate * 50 / 1000 // 50 ms (design 6.2)
+
+// NearlyDoneFrames: an item cut with no more than this left (and at least
+// 90% heard) still went to air, so it counts as played (decided 19 Dec 2026,
+// after a sponsor read was stopped in its last second and owed again).
+const NearlyDoneFrames = Rate * 3
+
+func nearlyDone(c *Clip, off int) bool {
+	left := c.Frames() - off
+	return left <= NearlyDoneFrames && left*10 <= c.Frames()
+}
 
 // NewStream makes a stream; events are delivered on the returned channel,
 // which is closed when the stream ends.
@@ -153,6 +164,12 @@ func (s *Stream) Read(p []byte) (int, error) {
 		c := s.clips[s.idx]
 		if s.off >= c.Frames() {
 			s.endCurrent(true)
+			if s.after {
+				// Stop early: the item finished; nothing else plays.
+				s.clips = s.clips[:s.idx]
+				s.finish()
+				break
+			}
 			continue
 		}
 		l, r := c.pcm[2*s.off], c.pcm[2*s.off+1]
@@ -161,7 +178,7 @@ func (s *Stream) Read(p []byte) (int, error) {
 			l, r = l*g, r*g
 			if s.fade == 0 {
 				// Stop: the current item ends here, unfinished; nothing else plays.
-				s.endCurrent(false)
+				s.endCurrent(nearlyDone(c, s.off))
 				s.clips = s.clips[:s.idx]
 				s.finish()
 				break
@@ -178,6 +195,23 @@ func (s *Stream) Read(p []byte) (int, error) {
 		return 0, io.EOF
 	}
 	return n, nil
+}
+
+// StopAfterCurrent ends the stream when the current item finishes, so a
+// sponsor read is never cut off by Stop early.
+func (s *Stream) StopAfterCurrent() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.done {
+		s.after = true
+	}
+}
+
+// Stopping reports whether a stop is under way (after the current item, or fading).
+func (s *Stream) Stopping() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.after || s.fade >= 0
 }
 
 // Stop fades out over 50 ms and ends the stream (design 6.2).
@@ -226,6 +260,9 @@ func (s *Stream) Progress(latencyMS int) Progress {
 			left += c.Frames()
 		}
 		p.TotalLeftMS = left*1000/Rate + latencyMS
+	}
+	if s.after && s.idx < len(s.clips) {
+		p.TotalLeftMS = p.ItemLeftMS
 	}
 	if s.fade >= 0 {
 		p.TotalLeftMS = s.fade*1000/Rate + latencyMS

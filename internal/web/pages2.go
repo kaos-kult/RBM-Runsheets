@@ -337,7 +337,7 @@ func (a *App) weekReport(w http.ResponseWriter, r *http.Request, u User) {
 	a.renderTitled(w, "weekreport", "Weekly report", map[string]any{"Week": week, "Prev": week.AddDays(-7), "Next": week.AddDays(7),
 		"Rows": rows, "Reasons": reasons, "ReasonKeys": sortedKeys(reasons), "Notices": notices, "Need": need,
 		"Played": played, "MadeUp": madeUp, "Lost": lost, "Expiring": expiring, "Counted": counted,
-		"Capacity": hours * st.Settings.TargetCapMS}, &u)
+		"Capacity": hours * st.Settings.TargetCapMS, "EarlyStops": a.earlyStops(st, from, from.Add(7*24*time.Hour))}, &u)
 }
 
 // ---------------------------------------------------------------- settings

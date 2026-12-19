@@ -77,6 +77,7 @@ type PlayView struct {
 	Index       int        `json:"index"`
 	ItemLeftMS  int        `json:"itemLeftMs"`
 	TotalLeftMS int        `json:"totalLeftMs"`
+	Stopping    bool       `json:"stopping"` // Emergency stop: ending after this item
 }
 
 func kindLabel(g string, r *model.Recording) string {
@@ -138,7 +139,7 @@ func (e *Engine) State() State {
 	s.NotSynced = e.syncedAt.IsZero() || e.cfg.Now().Sub(e.syncedAt) > 3*time.Minute
 	if e.stream != nil {
 		p := e.stream.Progress(e.cfg.Out.LatencyMS())
-		pv := &PlayView{Kind: e.playing, Index: p.Index, ItemLeftMS: p.ItemLeftMS, TotalLeftMS: p.TotalLeftMS}
+		pv := &PlayView{Kind: e.playing, Index: p.Index, ItemLeftMS: p.ItemLeftMS, TotalLeftMS: p.TotalLeftMS, Stopping: e.stream.Stopping()}
 		for _, c := range p.Clips {
 			pv.Items = append(pv.Items, itemView(c.Rec, kindLabel(c.Group, c.Rec)))
 		}
@@ -271,6 +272,7 @@ func (e *Engine) Handler() http.Handler {
 		Note     string `json:"note"`
 		Show     string `json:"show"`
 		Regular  bool   `json:"regular"`
+		Now      bool   `json:"now"` // Emergency stop pressed again: cut at once
 	}
 	// Each request decodes into its own value; nothing is shared between requests.
 	read := func(r *http.Request) (reqBody, error) {
@@ -309,7 +311,14 @@ func (e *Engine) Handler() http.Handler {
 		}
 		return nil, e.Instant(body.ID)
 	})
-	post("/stop", func(r *http.Request) (any, error) { e.Stop(); return nil, nil })
+	post("/stop", func(r *http.Request) (any, error) {
+		body, err := read(r)
+		if err != nil {
+			return nil, err
+		}
+		e.Stop(body.Now)
+		return nil, nil
+	})
 	post("/mode", func(r *http.Request) (any, error) {
 		body, err := read(r)
 		if err != nil {

@@ -238,7 +238,7 @@ func TestSafetyButtonDuringBreakAndStop(t *testing.T) {
 		t.Fatalf("the fire ban should play straight after the current item: %+v", s.Playing)
 	}
 	time.Sleep(200 * time.Millisecond)
-	r.eng.Stop()
+	r.eng.Stop(true)
 	r.waitIdle()
 	ps := r.plays()
 	last := ps[len(ps)-1]
@@ -282,7 +282,7 @@ func TestBundleWaitsForTheBreakToEnd(t *testing.T) {
 	if applied {
 		t.Fatal("a new plan must not apply in the middle of a break")
 	}
-	r.eng.Stop()
+	r.eng.Stop(true)
 	r.waitIdle()
 	r.eng.mu.Lock()
 	applied = r.eng.bundle.Version == "new"
@@ -476,5 +476,34 @@ func TestProblemReports(t *testing.T) {
 	resp.Body.Close()
 	if !strings.Contains(string(b), "Tomorrow Show") {
 		t.Fatalf("programme names: %s", b)
+	}
+}
+
+// Emergency stop: the first press lets the item on air finish, everything
+// after it stays left to play, and the stop is logged for management.
+func TestEmergencyStopFinishesTheItemAndIsLogged(t *testing.T) {
+	r := newRig(t, 1) // real time
+	if err := r.eng.StartBreak(0); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	r.eng.Stop(false)
+	if s := r.eng.State(); s.Playing == nil || !s.Playing.Stopping {
+		t.Fatalf("the screen should show the break stopping after this item: %+v", s.Playing)
+	}
+	r.waitIdle()
+	ps := r.plays()
+	if len(ps) != 1 || !ps[0].Completed {
+		t.Fatalf("only the item on air should play, in full: %+v", ps)
+	}
+	recs, _ := r.store.LogAfter(0, 1000)
+	var stopped *model.Event
+	for _, x := range recs {
+		if x.Event != nil && x.Event.Kind == "break_stopped" {
+			stopped = x.Event
+		}
+	}
+	if stopped == nil || stopped.Value != "after the current item" {
+		t.Fatalf("the stop should be logged: %+v", stopped)
 	}
 }

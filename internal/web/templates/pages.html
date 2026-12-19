@@ -16,6 +16,10 @@ are drafts. Nothing in a draft is scheduled or played until it's confirmed.</div
 <table class="short"><tr><th>When</th><th>Studio</th><th>What</th><th>Details</th><th>What to do</th><th></th></tr>
 {{range $d.Reports}}<tr><td>{{local .At}}</td><td>{{.Studio}}</td><td><b>{{.What}}</b></td><td class="small">{{.Detail}}</td><td class="small">{{.Advice}}{{if eq .What "Wrong programme on screen"}} <a href="/programmes">Programmes →</a>{{end}}</td>
 <td><form class="inline noprint" method="post" action="/reports/done"><input type="hidden" name="player" value="{{.Player}}"><input type="hidden" name="seq" value="{{.Seq}}"><input type="text" name="note" placeholder="What you did (optional)" aria-label="what you did" style="max-width:180px"> <button class="small">Dealt with</button></form></td></tr>{{end}}</table>{{end}}
+{{if $d.EarlyStops}}<h2>Breaks stopped early</h2>
+<p class="help">Times a presenter used <b>Emergency stop</b> this week. It's for emergencies only: presenters choose a break's length and let it play through. Whatever didn't play is planned again, but a programme that stops breaks often is worth a word with its presenter.</p>
+<table class="short"><tr><th>Programme</th><th class="r">Times</th><th>Last</th><th>What happened last time</th></tr>
+{{range $d.EarlyStops}}<tr><td>{{.Programme}}</td><td class="r">{{if gt .Count 2}}<b>{{.Count}}</b>{{else}}{{.Count}}{{end}}</td><td>{{local .Last}}</td><td class="small">{{.LastNote}}</td></tr>{{end}}</table>{{end}}
 <h2>Studio players</h2>
 <table><tr><th>Studio</th><th>Mode</th><th>Last seen</th><th>Clock</th><th>Sound output</th><th>Problem</th></tr>
 {{range $d.Players}}<tr><td>{{.Studio}}</td><td><span class="pill {{.Mode}}">{{if eq .Mode "test"}}test mode{{else}}on air{{end}}</span></td>
@@ -305,6 +309,8 @@ If this list is long early in a week too, the station has sold more plays than i
 {{range $d.ReasonKeys}}<tr><td>{{.}}</td><td class="r">{{index $d.Reasons .}}</td></tr>{{else}}<tr><td colspan="2" class="muted">None.</td></tr>{{end}}</table>
 <h2>Notices not played</h2><table><tr><th>When</th><th>Programme</th><th>Item</th><th>Why</th></tr>
 {{range $d.Notices}}<tr><td>{{local .When}}</td><td>{{.Programme}}</td><td>{{.Item}}</td><td>{{.Reason}}</td></tr>{{else}}<tr><td colspan="4" class="muted">None.</td></tr>{{end}}</table>
+<h2>Breaks stopped early</h2><p class="help">Uses of Emergency stop, which is for emergencies only.</p><table><tr><th>Programme</th><th class="r">Times</th><th>Last</th><th>What happened last time</th></tr>
+{{range $d.EarlyStops}}<tr><td>{{.Programme}}</td><td class="r">{{.Count}}</td><td>{{local .Last}}</td><td class="small">{{.LastNote}}</td></tr>{{else}}<tr><td colspan="4" class="muted">None.</td></tr>{{end}}</table>
 <h2>Recordings ending in the next 14 days</h2><table><tr><th>Recording</th><th>Ends</th></tr>
 {{range $d.Expiring}}<tr><td><a href="/recordings/{{.ID}}">{{.Title}}</a></td><td>{{niceDate .ValidTo}}</td></tr>{{else}}<tr><td colspan="2" class="muted">None.</td></tr>{{end}}</table>
 {{template "foot" .}}{{end}}
@@ -320,7 +326,7 @@ If this list is long early in a week too, the station has sold more plays than i
 <li>Every play is logged, and the log can't be edited; corrections are added as notes.</li>
 <li>Whether an item counts is set by its deal or recording, never by the presenter.</li>
 <li>The safety buttons (content warnings, Total Fire Ban, song language warning) are always on the studio screen.</li>
-<li>A break stops when it ends, and nothing plays on its own.</li>
+<li>A break stops when it ends, and nothing plays on its own. Emergency stop must be held, and never cuts a sponsor read on the first hold.</li>
 <li>A studio player only accepts the station's server.</li></ul>
 <h2>Recent changes</h2><table><tr><th>When</th><th>Who</th></tr>{{range $d.History}}<tr><td>{{local .At}}</td><td>{{.By}}</td></tr>{{end}}</table>
 {{template "foot" .}}{{end}}

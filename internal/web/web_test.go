@@ -431,3 +431,31 @@ func TestStudioReportsOnDashboard(t *testing.T) {
 		t.Fatal("a report marked dealt with should leave the dashboard")
 	}
 }
+
+// Emergency stops show on This week and in the weekly report, per programme.
+func TestEarlyStopsShown(t *testing.T) {
+	s := newSite(t)
+	s.login("Max", "battery staple")
+	var recs []model.LogRecord
+	prev := ""
+	for i := 1; i <= 3; i++ {
+		rec := model.LogRecord{Seq: int64(i), Player: "studio-A", Type: "event", At: s.srv.Now().Add(-time.Duration(i) * time.Minute), PrevHash: prev,
+			Event: &model.Event{Kind: "break_stopped", Programme: "Breakfast", Value: "after the current item",
+				Note: "Stopped early (after the current item) with 90 s left; not played: Pies"}}
+		rec.Hash = rec.ComputeHash()
+		prev = rec.Hash
+		recs = append(recs, rec)
+	}
+	if _, err := s.srv.DB.AddLog("studio-A", recs); err != nil {
+		t.Fatal(err)
+	}
+	_, body := s.get("/")
+	for _, want := range []string{"Breaks stopped early", "Emergency stop", "<b>3</b>", "not played: Pies"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("dashboard lacks %q", want)
+		}
+	}
+	if _, body := s.get("/reports/week"); !strings.Contains(body, "Breaks stopped early") || !strings.Contains(body, "not played: Pies") {
+		t.Fatal("the weekly report should list breaks stopped early")
+	}
+}
