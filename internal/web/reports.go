@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"sort"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"rbm/internal/desk"
 	"rbm/internal/model"
 )
 
@@ -131,4 +133,90 @@ func (a *App) earlyStops(st *model.Station, from, to time.Time) []earlyStop {
 		return out[i].Programme < out[j].Programme
 	})
 	return out
+}
+
+// deskProblem is a sponsor read or notice that went out with the studio
+// desk's PC channel off or faded down (Forum IP bridge, added 20 Dec 2026).
+type deskProblem struct {
+	When      time.Time
+	Studio    string
+	Programme string
+	Title     string
+	Problem   string
+}
+
+// deskSummary is how many plays were checked against the desk, and the
+// ones that went out with the PC channel down.
+type deskSummary struct {
+	On        bool // the desk check is set up
+	Checked   int
+	Unchecked int // plays while the bridge or console couldn't be read
+	Problems  []deskProblem
+}
+
+// deskProblems lists counted plays and notices between from and to that
+// the desk check found off or faded down.
+func (a *App) deskProblems(st *model.Station, from, to time.Time) deskSummary {
+	cfg, _ := a.S.DeskNow()
+	out := deskSummary{On: cfg.URL != ""}
+	if !out.On {
+		return out
+	}
+	checks, err := a.S.DB.DeskChecks(from, to)
+	if err != nil || len(checks) == 0 {
+		return out
+	}
+	recs, err := a.S.DB.Records("play", from, to)
+	if err != nil {
+		return out
+	}
+	for _, r := range recs {
+		p := r.Play
+		b, ok := checks[fmt.Sprintf("%s/%d", r.Player, r.Seq)]
+		if p == nil || !ok || !(p.Counted || p.Kind == model.KindCommunity) {
+			continue
+		}
+		var c desk.Check
+		if json.Unmarshal(b, &c) != nil {
+			continue
+		}
+		if !c.Checked() {
+			out.Unchecked++
+			continue
+		}
+		out.Checked++
+		if c.Problem == "" {
+			continue
+		}
+		pn := p.Programme
+		if pr := st.Programme(p.Programme); pr != nil {
+			pn = pr.Name
+		}
+		title := p.Recording
+		if x := st.Recording(p.Recording); x != nil {
+			title = x.Title
+		}
+		out.Problems = append(out.Problems, deskProblem{p.Started, p.Studio, pn, title, c.Problem})
+	}
+	return out
+}
+
+// deskNow describes the studio desk as last read, for the dashboard.
+func (a *App) deskNow() string {
+	cfg, smp := a.S.DeskNow()
+	switch {
+	case cfg.URL == "":
+		return ""
+	case smp.At.IsZero():
+		return "not read yet"
+	case smp.Err != "":
+		return smp.Err
+	case !smp.On:
+		return cfg.Channel + " channel off"
+	}
+	s := fmt.Sprintf("%s channel on, fader %.0f dB", cfg.Channel, desk.DB(smp.Raw))
+	if !smp.OnAir {
+		s += ", not sent to program"
+	}
+	return s
 }

@@ -32,6 +32,10 @@ CREATE TABLE player(id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE notification(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL,
 	body TEXT NOT NULL, priority TEXT NOT NULL, created INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0,
 	attempts INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '')
+`, `
+CREATE TABLE desk_sample(at INTEGER NOT NULL, data TEXT NOT NULL);
+CREATE INDEX desk_sample_at ON desk_sample(at);
+CREATE TABLE desk_check(player TEXT NOT NULL, seq INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(player, seq))
 `}
 
 // Server is the NUC's database.
@@ -645,6 +649,89 @@ func (s *Server) Notes() (map[string][]string, error) {
 		}
 		k := fmt.Sprintf("%s|%d", p, seq)
 		out[k] = append(out[k], fmt.Sprintf("%s (%s, %s)", note, by, fromMS(at).Format("2 Jan 15:04")))
+	}
+	return out, rows.Err()
+}
+
+// ---------------------------------------------------------------- studio desk
+
+// AddDeskSample keeps one reading of the studio desk (see package desk).
+func (s *Server) AddDeskSample(at time.Time, data []byte) error {
+	_, err := s.db.Exec(`INSERT INTO desk_sample(at, data) VALUES(?, ?)`, ms(at), string(data))
+	return err
+}
+
+// DeskSamples returns the readings between from and to, oldest first.
+func (s *Server) DeskSamples(from, to time.Time) ([][]byte, error) {
+	rows, err := s.db.Query(`SELECT data FROM desk_sample WHERE at >= ? AND at <= ? ORDER BY at`, ms(from), ms(to))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out [][]byte
+	for rows.Next() {
+		var b string
+		if err := rows.Scan(&b); err != nil {
+			return nil, err
+		}
+		out = append(out, []byte(b))
+	}
+	return out, rows.Err()
+}
+
+// PruneDeskSamples drops readings older than before; each play's verdict is kept.
+func (s *Server) PruneDeskSamples(before time.Time) error {
+	_, err := s.db.Exec(`DELETE FROM desk_sample WHERE at < ?`, ms(before))
+	return err
+}
+
+// UncheckedPlays returns player's on-air plays logged since, with no desk verdict yet.
+func (s *Server) UncheckedPlays(player string, since time.Time) ([]model.LogRecord, error) {
+	rows, err := s.db.Query(`SELECT data FROM log l WHERE type = 'play' AND player = ? AND at >= ? AND on_air = 1
+		AND NOT EXISTS (SELECT 1 FROM desk_check d WHERE d.player = l.player AND d.seq = l.seq) ORDER BY at`, player, ms(since))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.LogRecord
+	for rows.Next() {
+		var b []byte
+		if err := rows.Scan(&b); err != nil {
+			return nil, err
+		}
+		var r model.LogRecord
+		if err := json.Unmarshal(b, &r); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// SaveDeskCheck keeps the desk verdict on one play.
+func (s *Server) SaveDeskCheck(player string, seq int64, data []byte) error {
+	_, err := s.db.Exec(`INSERT INTO desk_check(player, seq, data) VALUES(?, ?, ?)
+		ON CONFLICT(player, seq) DO UPDATE SET data = excluded.data`, player, seq, string(data))
+	return err
+}
+
+// DeskChecks returns the desk verdicts on plays logged between from and to,
+// keyed "player/seq".
+func (s *Server) DeskChecks(from, to time.Time) (map[string][]byte, error) {
+	rows, err := s.db.Query(`SELECT d.player, d.seq, d.data FROM desk_check d JOIN log l ON l.player = d.player AND l.seq = d.seq
+		WHERE l.at >= ? AND l.at < ?`, ms(from), ms(to))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]byte{}
+	for rows.Next() {
+		var p, b string
+		var seq int64
+		if err := rows.Scan(&p, &seq, &b); err != nil {
+			return nil, err
+		}
+		out[fmt.Sprintf("%s/%d", p, seq)] = []byte(b)
 	}
 	return out, rows.Err()
 }

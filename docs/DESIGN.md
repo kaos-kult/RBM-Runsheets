@@ -805,3 +805,7 @@ Paper stays only until the end of stage 4. From stage 5 there is no fallback, as
 | R70 (unpresented hours later) | The builder is a pure function: a later "automatic break" trigger can call it on a timer for unpresented slots without design changes |
 | R71 | Not built |
 | N0–N6 | 1, 15, 16, 17 |
+
+## Desk check (added 20 Dec 2026)
+
+The NUC server reads Studio A's Forum IP console through the desk bridge (`GET /api/state` on the bridge, read only; config `server.desk`: `url`, `player`, `channel`, `minDb`, `everySec`). Every 2 s it keeps the PC channel's on/off, program routing and fader position, and the loudest Program meter. Readings are kept 14 days. Once each Studio A on-air play is logged, it gets a verdict, kept for good: the play was "down" if for at least half of it the PC channel was off, not sent to program, or below −20 dB. Down sponsor reads and notices are listed on This week and in the weekly report as **Played with the desk down**. They still count as played; the list is for the manager to follow up. The Program meter is kept with each verdict but not yet used to flag silence: what silence reads on it hasn't been measured. Studio B has no bridge.

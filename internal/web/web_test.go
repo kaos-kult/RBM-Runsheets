@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"html/template"
 	"io"
 	"log"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"rbm/internal/clock"
+	"rbm/internal/desk"
 	"rbm/internal/model"
 	"rbm/internal/server"
 	"rbm/internal/store"
@@ -483,5 +485,45 @@ func TestCountedAsPlayedNote(t *testing.T) {
 	}
 	if bad, err := s.srv.DB.VerifyChain("studio-A"); err != nil || bad != 0 {
 		t.Fatalf("the log itself must be unchanged: %d %v", bad, err)
+	}
+}
+
+// A sponsor read that went out with the desk's PC channel off shows on This
+// week and in the weekly report; one with the desk up doesn't.
+func TestDeskDownShown(t *testing.T) {
+	s := newSite(t)
+	s.login("Max", "battery staple")
+	s.srv.Cfg.Desk = desk.Config{URL: "http://bridge.invalid", Player: "studio-A"}.Defaults()
+	now := s.srv.Now()
+	s.srv.DB.SetMeta("desk_since", now.Add(-time.Hour).UTC().Format(time.RFC3339))
+	var recs []model.LogRecord
+	prev := ""
+	for i, title := range []string{"Pies muted", "Pies fine"} {
+		at := now.Add(-time.Duration(30-i*10) * time.Minute)
+		rec := model.LogRecord{Seq: int64(i + 1), Player: "studio-A", Type: "play", At: at.Add(30 * time.Second), PrevHash: prev,
+			Play: &model.Play{Studio: "A", Recording: title, Started: at, OnAir: true, Counted: true, PlayedMS: 30_000, DurationMS: 30_000, Completed: true}}
+		rec.Hash = rec.ComputeHash()
+		prev = rec.Hash
+		recs = append(recs, rec)
+		for k := 0; k <= 30; k += 2 {
+			b, _ := json.Marshal(desk.Sample{At: at.Add(time.Duration(k) * time.Second), OK: true, On: i == 1, OnAir: true, Raw: 50})
+			s.srv.DB.AddDeskSample(at.Add(time.Duration(k)*time.Second), b)
+		}
+	}
+	if _, err := s.srv.DB.AddLog("studio-A", recs); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.srv.CheckDesk(now); err != nil {
+		t.Fatal(err)
+	}
+	_, body := s.get("/")
+	if !strings.Contains(body, "Played with the desk down") || !strings.Contains(body, "Pies muted") || !strings.Contains(body, "PC channel off") {
+		t.Fatal("the dashboard should list the muted play")
+	}
+	if strings.Contains(body, "Pies fine") || !strings.Contains(body, "2 sponsor plays checked") {
+		t.Fatal("only the muted play is a problem, and both were checked")
+	}
+	if _, body := s.get("/reports/week"); !strings.Contains(body, "Pies muted") {
+		t.Fatal("the weekly report should list it too")
 	}
 }

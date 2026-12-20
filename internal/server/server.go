@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"rbm/internal/clock"
+	"rbm/internal/desk"
 	"rbm/internal/link"
 	"rbm/internal/model"
 	"rbm/internal/notify"
@@ -40,6 +41,9 @@ type Config struct {
 	// Empty means the programme grid is managed on the Programmes page (design 4.7).
 	GuideURL      string `json:"guideUrl"`
 	GuideEveryMin int    `json:"guideEveryMin"` // default 60
+	// Desk is the studio console bridge to check sponsor plays against
+	// (Forum IP bridge, Studio A). Empty URL turns the check off.
+	Desk desk.Config `json:"desk"`
 }
 
 // Server is the running NUC service.
@@ -60,6 +64,7 @@ type Server struct {
 	lastBackupDay string
 	lastGuide     time.Time
 	planErr       error
+	deskLast      desk.Sample
 }
 
 // New prepares a server around an open database.
@@ -73,6 +78,7 @@ func New(cfg Config, db *store.Server, logger *log.Logger) *Server {
 	if cfg.GuideEveryMin <= 0 {
 		cfg.GuideEveryMin = 60
 	}
+	cfg.Desk = cfg.Desk.Defaults()
 	if logger == nil {
 		logger = log.New(os.Stderr, "rbm server ", log.LstdFlags)
 	}
@@ -730,6 +736,7 @@ func (s *Server) Run(ctx context.Context) error {
 	if err := s.Replan(); err != nil {
 		s.Log.Printf("first plan: %v", err)
 	}
+	go s.deskLoop(ctx)
 	tick := time.NewTicker(time.Duration(s.Cfg.SyncIntervalSec) * time.Second)
 	defer tick.Stop()
 	for {
