@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -351,6 +352,31 @@ func TestBackupAndOffsiteCopy(t *testing.T) {
 	defer db.Close()
 	if st, err := db.Station(); err != nil || len(st.Deals) != 1 {
 		t.Fatalf("restored backup should load: %v", err)
+	}
+}
+
+// With a remote set, the off-site folder is uploaded with rclone after the backup.
+func TestOffsiteUpload(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses a shell script as a stand-in for rclone")
+	}
+	r := newRig(t)
+	dir := t.TempDir()
+	argsFile := filepath.Join(dir, "args")
+	fake := filepath.Join(dir, "rclone")
+	os.WriteFile(fake, []byte("#!/bin/sh\necho \"$@\" > "+argsFile+"\n[ -z \"$FAIL\" ]\n"), 0o755)
+	r.srv.Cfg.OffsiteRemote, r.srv.Cfg.RclonePath, r.srv.Cfg.RcloneConfig = "rbmbackup:", fake, "/x/rclone.conf"
+	if err := r.srv.Backup(r.now); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(argsFile)
+	want := "copy " + r.srv.Cfg.OffsiteBackupDir + " rbmbackup: "
+	if !strings.HasPrefix(string(b), want) || !strings.Contains(string(b), "--config /x/rclone.conf") {
+		t.Fatalf("rclone called with %q", b)
+	}
+	t.Setenv("FAIL", "1")
+	if err := r.srv.Backup(r.now); err == nil || !strings.Contains(err.Error(), "upload to rbmbackup: failed") {
+		t.Fatalf("a failed upload must fail the backup, so it's alerted: %v", err)
 	}
 }
 

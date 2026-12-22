@@ -13,6 +13,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -35,7 +36,13 @@ type Config struct {
 	SyncIntervalSec  int           `json:"syncIntervalSec"`
 	Notify           notify.Config `json:"notify"`
 	OffsiteBackupDir string        `json:"offsiteBackupDir"` // required (design 15.3)
-	BackupHour       int           `json:"backupHour"`
+	// OffsiteRemote, if set, is an rclone remote (e.g. "rbmbackup:") that
+	// the off-site folder is uploaded to after each nightly backup; the
+	// folder is then a local staging copy (SharePoint, set up 22 Dec 2026).
+	OffsiteRemote string `json:"offsiteRemote"`
+	RclonePath    string `json:"rclonePath"`   // default rclone on PATH
+	RcloneConfig  string `json:"rcloneConfig"` // rclone.conf holding the remote's sign-in
+	BackupHour    int    `json:"backupHour"`
 	// GuideURL is the website's MetaRadio program guide feed, e.g.
 	// https://www.rbm.org.au/wp-json/metaradio/v1/stationguide/?station=1.
 	// Empty means the programme grid is managed on the Programmes page (design 4.7).
@@ -672,6 +679,63 @@ func (s *Server) Backup(now time.Time) error {
 	if err := copyFile(filepath.Join(dir, name), filepath.Join(off, "backups", name)); err != nil {
 		return fmt.Errorf("off-site copy: %w", err)
 	}
+	if err := s.copyAudio(off); err != nil {
+		return fmt.Errorf("off-site copy: %w", err)
+	}
+	if s.Cfg.OffsiteRemote == "" {
+		return nil
+	}
+	// The remote keeps every copy; the local staging folder is pruned like
+	// the backups folder.
+	pruneBackups(filepath.Join(off, "backups"), now)
+	return s.Upload()
+}
+
+// Upload sends the off-site folder to the rclone remote (SharePoint). Only
+// new or changed files are sent, and nothing on the remote is deleted.
+func (s *Server) Upload() error {
+	bin := s.Cfg.RclonePath
+	if bin == "" {
+		bin = "rclone"
+	}
+	args := []string{"copy", s.Cfg.OffsiteBackupDir, s.Cfg.OffsiteRemote, "--exclude", "*.part", "--transfers", "2", "--retries", "5", "--low-level-retries", "20"}
+	if s.Cfg.RcloneConfig != "" {
+		args = append(args, "--config", s.Cfg.RcloneConfig)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Hour)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, bin, args...).CombinedOutput()
+	if err != nil {
+		msg := strings.TrimSpace(string(out))
+		if len(msg) > 600 {
+			msg = "…" + msg[len(msg)-600:]
+		}
+		return fmt.Errorf("upload to %s failed: %v %s", s.Cfg.OffsiteRemote, err, msg)
+	}
+	s.Log.Printf("off-site upload to %s done", s.Cfg.OffsiteRemote)
+	return nil
+}
+
+// firstUpload makes a backup and uploads it as soon as an off-site remote is
+// first set, rather than waiting for the night (and alerts if it fails).
+func (s *Server) firstUpload() {
+	if s.Cfg.OffsiteRemote == "" {
+		return
+	}
+	key := "offsite_first_" + s.Cfg.OffsiteRemote
+	if v, _ := s.DB.Meta(key); v != "" {
+		return
+	}
+	if err := s.Backup(s.Now().In(clock.Sydney)); err != nil {
+		s.alert("backup", "Off-site backup failed", err.Error(), "high")
+		return
+	}
+	s.DB.SetMeta(key, s.Now().UTC().Format(time.RFC3339))
+	s.alert("backup", "Off-site backup working", "The first backup was uploaded to "+s.Cfg.OffsiteRemote+". From now on it's uploaded after each night's backup, and you'll only hear about it if an upload fails.", "low")
+}
+
+// copyAudio mirrors the audio store into the off-site folder.
+func (s *Server) copyAudio(off string) error {
 	return filepath.WalkDir(s.AudioDir, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || strings.HasSuffix(path, ".part") {
 			return err
@@ -737,6 +801,7 @@ func (s *Server) Run(ctx context.Context) error {
 		s.Log.Printf("first plan: %v", err)
 	}
 	go s.deskLoop(ctx)
+	go s.firstUpload()
 	tick := time.NewTicker(time.Duration(s.Cfg.SyncIntervalSec) * time.Second)
 	defer tick.Stop()
 	for {
